@@ -15,7 +15,11 @@
     <tbody>
       <?php foreach ($customers as $customer): ?>
         <tr>
-          <td><?= e($customer['last_name'] . ' ' . $customer['first_name']) ?></td>
+          <td>
+            <a href="<?= e($customer['detail_url']) ?>">
+              <?= e($customer['last_name'] . ' ' . $customer['first_name']) ?>
+            </a>
+          </td>
           <td><?= e($customer['phone']) ?></td>
           <td><?= e($customer['cin'] ?? '') ?></td>
           <td><?= e($customer['created_at']) ?></td>
