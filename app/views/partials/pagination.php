@@ -1,4 +1,4 @@
-<nav aria-label="Pagination des passagers">
+<nav aria-label="Pagination">
   <ul class="pagination">
     <?php if ($pagination['previousUrl'] !== null): ?>
       <li class="page-item">
