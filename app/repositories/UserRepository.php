@@ -76,4 +76,23 @@ class UserRepository {
     ]);
     return $this->pdo->lastInsertId();
   }
+
+  public function findAll() {
+    $st = $this->pdo->query("
+      SELECT id, last_name, first_name, email, phone, role, status, created_at
+      FROM users
+      ORDER BY created_at DESC, id DESC
+    ");
+    return $st->fetchAll();
+  }
+
+  public function updateStatus($id, $status) {
+    $st = $this->pdo->prepare("UPDATE users SET status = ? WHERE id = ?");
+    $st->execute([(string)$status, (int)$id]);
+  }
+
+  public function updateRole($id, $role) {
+    $st = $this->pdo->prepare("UPDATE users SET role = ? WHERE id = ?");
+    $st->execute([(string)$role, (int)$id]);
+  }
 }

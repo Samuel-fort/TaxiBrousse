@@ -11,14 +11,7 @@
   <nav class="navbar navbar-expand-lg container" aria-label="Navigation principale">
     <a class="navbar-brand" href="/">Coopérative taxi-brousse</a>
     <ul class="navbar-nav">
-      <?php
-      $roleLevels = array('visitor' => 0, 'user' => 1, 'manager' => 2, 'admin' => 3);
-      $currentLevel = isset($roleLevels[$role]) ? $roleLevels[$role] : -1;
-      foreach ($menuItems as $item):
-          if (!isset($roleLevels[$item['role']]) || $currentLevel < $roleLevels[$item['role']]):
-              continue;
-          endif;
-      ?>
+      <?php foreach ($menuItems as $item): ?>
         <li class="nav-item">
           <a class="nav-link" href="<?= e($item['url']) ?>"><?= e($item['label']) ?></a>
         </li>
