@@ -25,14 +25,117 @@ class CustomerController
         foreach ($customers as &$customer) {
             $customer['detail_url'] = '/clients/' . (int)$customer['id']
                 . ($queryString !== '' ? '?' . $queryString : '');
+            $customer['edit_url'] = '/clients/' . (int)$customer['id'] . '/edit'
+                . ($queryString !== '' ? '?' . $queryString : '');
         }
         unset($customer);
 
         render('customers/index', array(
             'title' => 'Passagers',
             'customers' => $customers,
-            'pagination' => $pagination
+            'pagination' => $pagination,
+            'newUrl' => '/clients/new' . self::querySuffix($request->query->getData())
         ));
+    }
+
+    public static function createForm()
+    {
+        Auth::requireRole('user');
+        $request = Flight::request();
+        $listUrl = self::listUrl($request->query->getData());
+
+        self::renderForm(
+            array('last_name' => '', 'first_name' => '', 'phone' => '', 'cin' => ''),
+            array('last_name' => '', 'first_name' => '', 'phone' => '', 'cin' => ''),
+            'Nouveau passager',
+            '/clients' . self::querySuffix($request->query->getData()),
+            $listUrl
+        );
+    }
+
+    public static function create()
+    {
+        Auth::requireRole('user');
+        $request = Flight::request();
+        if (!self::verifyCsrf($request)) {
+            flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
+            Flight::redirect('/clients/new' . self::querySuffix($request->query->getData()));
+            exit;
+        }
+
+        $repository = new CustomerRepository(Flight::db());
+        $service = new CustomerService($repository);
+        $result = $service->create(self::formInput($request));
+        if (!$result['valid']) {
+            self::renderForm(
+                $result['values'],
+                $result['errors'],
+                'Nouveau passager',
+                '/clients' . self::querySuffix($request->query->getData()),
+                self::listUrl($request->query->getData())
+            );
+            return;
+        }
+
+        flash('success', 'Le passager a été ajouté.');
+        Flight::redirect(self::listUrl($request->query->getData()));
+        exit;
+    }
+
+    public static function edit($id)
+    {
+        Auth::requireRole('user');
+        $customer = self::findCustomerOr404($id);
+        if ($customer === null) {
+            return;
+        }
+
+        $queryParams = Flight::request()->query->getData();
+        self::renderForm(
+            $customer,
+            array('last_name' => '', 'first_name' => '', 'phone' => '', 'cin' => ''),
+            'Modifier le passager',
+            '/clients/' . (int)$id . '/edit' . self::querySuffix($queryParams),
+            self::listUrl($queryParams)
+        );
+    }
+
+    public static function update($id)
+    {
+        Auth::requireRole('user');
+        $request = Flight::request();
+        $customer = self::findCustomerOr404($id);
+        if ($customer === null) {
+            return;
+        }
+        if (!self::verifyCsrf($request)) {
+            flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
+            Flight::redirect('/clients/' . (int)$id . '/edit' . self::querySuffix($request->query->getData()));
+            exit;
+        }
+
+        $repository = new CustomerRepository(Flight::db());
+        $service = new CustomerService($repository);
+        $result = $service->update((int)$id, self::formInput($request));
+        if (!$result['valid']) {
+            self::renderForm(
+                $result['values'],
+                $result['errors'],
+                'Modifier le passager',
+                '/clients/' . (int)$id . '/edit' . self::querySuffix($request->query->getData()),
+                self::listUrl($request->query->getData())
+            );
+            return;
+        }
+        if (!$result['updated']) {
+            http_response_code(404);
+            render('errors/404', array('title' => 'Page introuvable'));
+            return;
+        }
+
+        flash('success', 'Les informations du passager ont été modifiées.');
+        Flight::redirect(self::listUrl($request->query->getData()));
+        exit;
     }
 
     public static function show($id)
@@ -84,7 +187,70 @@ class CustomerController
             'title' => 'Passager',
             'customer' => $customer,
             'orders' => $orders,
-            'returnUrl' => $returnUrl
+            'returnUrl' => $returnUrl,
+            'editUrl' => '/clients/' . (int)$id . '/edit'
+                . self::querySuffix(Flight::request()->query->getData())
         ));
+    }
+
+    private static function findCustomerOr404($id)
+    {
+        if (!is_string($id) || !ctype_digit($id) || (int)$id < 1) {
+            http_response_code(404);
+            render('errors/404', array('title' => 'Page introuvable'));
+            return null;
+        }
+
+        $customer = (new CustomerRepository(Flight::db()))->findActiveById((int)$id);
+        if (!$customer) {
+            http_response_code(404);
+            render('errors/404', array('title' => 'Page introuvable'));
+            return null;
+        }
+
+        return $customer;
+    }
+
+    private static function renderForm(array $values, array $errors, $title, $action, $cancelUrl)
+    {
+        render('customers/form', array(
+            'title' => $title,
+            'values' => $values,
+            'errors' => $errors,
+            'action' => $action,
+            'cancelUrl' => $cancelUrl
+        ));
+    }
+
+    private static function formInput($request)
+    {
+        return array(
+            'last_name' => self::requestValue($request, 'last_name'),
+            'first_name' => self::requestValue($request, 'first_name'),
+            'phone' => self::requestValue($request, 'phone'),
+            'cin' => self::requestValue($request, 'cin')
+        );
+    }
+
+    private static function verifyCsrf($request)
+    {
+        return verify_csrf_token(self::requestValue($request, 'csrf_token'));
+    }
+
+    private static function requestValue($request, $key)
+    {
+        $value = isset($request->data->$key) ? $request->data->$key : '';
+        return is_scalar($value) ? (string)$value : '';
+    }
+
+    private static function listUrl(array $queryParams)
+    {
+        return '/clients' . self::querySuffix($queryParams);
+    }
+
+    private static function querySuffix(array $queryParams)
+    {
+        $queryString = http_build_query($queryParams);
+        return $queryString !== '' ? '?' . $queryString : '';
     }
 }

@@ -1,4 +1,5 @@
 <h1>Passagers</h1>
+<p><a class="btn btn-primary" href="<?= e($newUrl) ?>">Ajouter un passager</a></p>
 
 <?php if (empty($customers)): ?>
   <p>Aucun passager enregistré.</p>
@@ -10,6 +11,7 @@
         <th>Téléphone</th>
         <th>CIN</th>
         <th>Date d’ajout</th>
+        <th>Action</th>
       </tr>
     </thead>
     <tbody>
@@ -23,6 +25,7 @@
           <td><?= e($customer['phone']) ?></td>
           <td><?= e($customer['cin'] ?? '') ?></td>
           <td><?= e($customer['created_at']) ?></td>
+          <td><a href="<?= e($customer['edit_url']) ?>">Modifier</a></td>
         </tr>
       <?php endforeach; ?>
     </tbody>

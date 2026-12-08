@@ -1,5 +1,6 @@
 <p><a href="<?= e($returnUrl) ?>">Retour à la liste des passagers</a></p>
 <h1><?= e($customer['last_name'] . ' ' . $customer['first_name']) ?></h1>
+<p><a class="btn btn-secondary" href="<?= e($editUrl) ?>">Modifier</a></p>
 
 <dl class="row">
   <dt class="col-sm-3">Téléphone</dt>

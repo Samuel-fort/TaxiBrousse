@@ -59,4 +59,76 @@ class CustomerRepository
 
         return $statement->fetchAll();
     }
+
+    public function findActiveById($id)
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT id, last_name, first_name, phone, cin
+             FROM customers
+             WHERE id = :id AND deleted_at IS NULL
+             LIMIT 1'
+        );
+        $statement->execute(array(':id' => (int)$id));
+
+        return $statement->fetch();
+    }
+
+    public function phoneExists($phone, $excludeId = null)
+    {
+        if ($excludeId === null) {
+            $statement = $this->pdo->prepare(
+                'SELECT 1 FROM customers WHERE phone = :phone LIMIT 1'
+            );
+            $statement->bindValue(':phone', (string)$phone, PDO::PARAM_STR);
+        } else {
+            $statement = $this->pdo->prepare(
+                'SELECT 1
+                 FROM customers
+                 WHERE phone = :phone AND id != :exclude_id
+                 LIMIT 1'
+            );
+            $statement->bindValue(':phone', (string)$phone, PDO::PARAM_STR);
+            $statement->bindValue(':exclude_id', (int)$excludeId, PDO::PARAM_INT);
+        }
+        $statement->execute();
+
+        return (bool)$statement->fetchColumn();
+    }
+
+    public function create(array $values)
+    {
+        $statement = $this->pdo->prepare(
+            'INSERT INTO customers (last_name, first_name, phone, cin)
+             VALUES (:last_name, :first_name, :phone, :cin)'
+        );
+        $statement->execute(array(
+            ':last_name' => $values['last_name'],
+            ':first_name' => $values['first_name'],
+            ':phone' => $values['phone'],
+            ':cin' => $values['cin'] === '' ? null : $values['cin']
+        ));
+
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    public function update($id, array $values)
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE customers
+             SET last_name = :last_name,
+                 first_name = :first_name,
+                 phone = :phone,
+                 cin = :cin
+             WHERE id = :id AND deleted_at IS NULL'
+        );
+        $statement->execute(array(
+            ':last_name' => $values['last_name'],
+            ':first_name' => $values['first_name'],
+            ':phone' => $values['phone'],
+            ':cin' => $values['cin'] === '' ? null : $values['cin'],
+            ':id' => (int)$id
+        ));
+
+        return $statement->rowCount() > 0;
+    }
 }
