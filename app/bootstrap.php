@@ -13,4 +13,6 @@ Flight::register('db', 'PDO', array(
 
 Flight::set('flight.views.path', __DIR__ . '/views');
 
-require_once __DIR__ . '/routes.php';
+foreach (glob(__DIR__ . '/routes/*.php') as $routeFile) {
+    require_once $routeFile;
+}

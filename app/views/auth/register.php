@@ -7,7 +7,7 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
 <head>
   <meta charset="UTF-8">
   <title>Inscription</title>
-  <link rel="stylesheet" href="/flight-mvc-validation-skeleton/public/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/bootstrap.min.css">
 </head>
 <body class="bg-light">
 <div class="container mt-5">
@@ -63,7 +63,7 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
             <button class="btn btn-primary w-100" type="submit">S'inscrire</button>
           </form>
 
-          <script src="/flight-mvc-validation-skeleton/public/js/validation-ajax.js" defer></script>
+          <script src="/js/validation-ajax.js" defer></script>
         </div>
       </div>
     </div>

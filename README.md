@@ -22,9 +22,11 @@ composer install
 1) Créer la base et la table : `database/schema.sql`
 2) Configurer l’accès DB : `app/config.php`
 
-## Lancement (XAMPP)
-- Placez le projet dans `htdocs/` (ou équivalent).
-- Accès : `http://localhost/flight-mvc-validation-skeleton/public/register`
+## Lancement
+```bash
+php -S localhost:8000 -t public
+```
+- Accès : `http://localhost:8000/register`
 
 ## Routes
 - GET  /register                 -> page formulaire
