@@ -63,6 +63,14 @@ CREATE TABLE order_lines (
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
 );
 
+CREATE TABLE login_attempts (
+    email TEXT PRIMARY KEY,
+    failed_attempts INTEGER NOT NULL DEFAULT 0
+        CHECK (failed_attempts >= 0),
+    locked_until TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX idx_users_created_at ON users(created_at);
 CREATE INDEX idx_customers_last_name_first_name
     ON customers(last_name, first_name);

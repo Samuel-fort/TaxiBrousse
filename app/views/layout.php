@@ -23,6 +23,21 @@
           <a class="nav-link" href="<?= e($item['url']) ?>"><?= e($item['label']) ?></a>
         </li>
       <?php endforeach; ?>
+      <?php if ($role === 'visitor'): ?>
+        <li class="nav-item">
+          <a class="nav-link" href="/login">Connexion</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="/register">Inscription</a>
+        </li>
+      <?php else: ?>
+        <li class="nav-item">
+          <form method="post" action="/logout">
+            <?= csrf_field() ?>
+            <button class="btn btn-link nav-link" type="submit">Déconnexion</button>
+          </form>
+        </li>
+      <?php endif; ?>
     </ul>
   </nav>
 </header>

@@ -9,6 +9,57 @@ class UserRepository {
     return (bool)$st->fetchColumn();
   }
 
+  public function findByEmail($email) {
+    $st = $this->pdo->prepare("
+      SELECT id, last_name, first_name, email, password_hash, role, status
+      FROM users
+      WHERE email = ?
+      LIMIT 1
+    ");
+    $st->execute([(string)$email]);
+    return $st->fetch();
+  }
+
+  public function isLoginLocked($email) {
+    $st = $this->pdo->prepare("
+      SELECT 1
+      FROM login_attempts
+      WHERE email = ? AND locked_until > CURRENT_TIMESTAMP
+      LIMIT 1
+    ");
+    $st->execute([(string)$email]);
+    return (bool)$st->fetchColumn();
+  }
+
+  public function recordFailedLogin($email) {
+    $st = $this->pdo->prepare("
+      INSERT INTO login_attempts (email, failed_attempts, locked_until)
+      VALUES (?, 1, NULL)
+      ON CONFLICT(email) DO UPDATE SET
+        failed_attempts = CASE
+          WHEN login_attempts.locked_until IS NOT NULL
+            AND login_attempts.locked_until <= CURRENT_TIMESTAMP THEN 1
+          ELSE login_attempts.failed_attempts + 1
+        END,
+        locked_until = CASE
+          WHEN login_attempts.locked_until > CURRENT_TIMESTAMP
+            THEN login_attempts.locked_until
+          WHEN login_attempts.locked_until IS NOT NULL
+            AND login_attempts.locked_until <= CURRENT_TIMESTAMP THEN NULL
+          WHEN login_attempts.failed_attempts + 1 >= 5
+            THEN datetime('now', '+15 minutes')
+          ELSE NULL
+        END,
+        updated_at = CURRENT_TIMESTAMP
+    ");
+    $st->execute([(string)$email]);
+  }
+
+  public function clearLoginAttempts($email) {
+    $st = $this->pdo->prepare("DELETE FROM login_attempts WHERE email = ?");
+    $st->execute([(string)$email]);
+  }
+
   public function create($lastName, $firstName, $email, $hash, $phone) {
     $st = $this->pdo->prepare("
       INSERT INTO users(
