@@ -4,8 +4,15 @@ class AuthController {
   public static function showRegister() {
     render('auth/register', [
       'title' => 'Inscription',
-      'values' => ['nom'=>'','prenom'=>'','email'=>'','telephone'=>''],
-      'errors' => ['nom'=>'','prenom'=>'','email'=>'','password'=>'','confirm_password'=>'','telephone'=>'']
+      'values' => ['last_name'=>'','first_name'=>'','email'=>'','phone'=>''],
+      'errors' => [
+        'last_name'=>'',
+        'first_name'=>'',
+        'email'=>'',
+        'password'=>'',
+        'confirm_password'=>'',
+        'phone'=>''
+      ]
     ]);
   }
 
@@ -13,8 +20,7 @@ class AuthController {
     header('Content-Type: application/json; charset=utf-8');
 
     $req = Flight::request();
-    $csrfToken = isset($req->data->csrf_token) ? $req->data->csrf_token : null;
-    if (!verify_csrf_token($csrfToken)) {
+    if (!verify_csrf_token(self::requestValue($req, 'csrf_token'))) {
       http_response_code(403);
       Flight::json([
         'ok' => false,
@@ -27,17 +33,7 @@ class AuthController {
     try {
       $pdo  = Flight::db();
       $repo = new UserRepository($pdo);
-
-      $input = [
-        'nom' => $req->data->nom,
-        'prenom' => $req->data->prenom,
-        'email' => $req->data->email,
-        'password' => $req->data->password,
-        'confirm_password' => $req->data->confirm_password,
-        'telephone' => $req->data->telephone,
-      ];
-
-      $res = Validator::validateRegister($input, $repo);
+      $res = Validator::validateRegister(self::registrationInput($req), $repo);
 
       Flight::json([
         'ok' => $res['ok'],
@@ -57,32 +53,23 @@ class AuthController {
 
   public static function postRegister() {
     $req = Flight::request();
-    $csrfToken = isset($req->data->csrf_token) ? $req->data->csrf_token : null;
-    if (!verify_csrf_token($csrfToken)) {
-      http_response_code(403);
-      echo 'La vérification de sécurité a échoué. Rechargez la page.';
-      return;
+    if (!verify_csrf_token(self::requestValue($req, 'csrf_token'))) {
+      flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
+      Flight::redirect('/register');
+      exit;
     }
 
     $pdo  = Flight::db();
     $repo = new UserRepository($pdo);
     $svc  = new UserService($repo);
 
-    $input = [
-      'nom' => $req->data->nom,
-      'prenom' => $req->data->prenom,
-      'email' => $req->data->email,
-      'password' => $req->data->password,
-      'confirm_password' => $req->data->confirm_password,
-      'telephone' => $req->data->telephone,
-    ];
-
+    $input = self::registrationInput($req);
     $res = Validator::validateRegister($input, $repo);
 
     if ($res['ok']) {
       $svc->register($res['values'], (string)$input['password']);
-      flash('success', 'Inscription réussie.');
-      Flight::redirect('/');
+      flash('success', 'Votre compte attend l’activation par un administrateur.');
+      Flight::redirect('/register');
       exit;
     }
 
@@ -91,5 +78,20 @@ class AuthController {
       'values' => $res['values'],
       'errors' => $res['errors']
     ]);
+  }
+
+  private static function registrationInput($request) {
+    return [
+      'last_name' => self::requestValue($request, 'last_name'),
+      'first_name' => self::requestValue($request, 'first_name'),
+      'email' => self::requestValue($request, 'email'),
+      'password' => self::requestValue($request, 'password'),
+      'confirm_password' => self::requestValue($request, 'confirm_password'),
+      'phone' => self::requestValue($request, 'phone')
+    ];
+  }
+
+  private static function requestValue($request, $key) {
+    return isset($request->data->$key) ? $request->data->$key : '';
   }
 }

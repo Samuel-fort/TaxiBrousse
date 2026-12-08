@@ -3,99 +3,131 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!form) return;
 
   const statusBox = document.querySelector("#formStatus");
+  const submitButton = document.querySelector("#submitButton");
+  const submitButtonText = document.querySelector("#submitButtonText");
+  const submitSpinner = document.querySelector("#submitSpinner");
 
   const map = {
-    nom: { input: "#nom", err: "#nomError" },
-    prenom: { input: "#prenom", err: "#prenomError" },
+    last_name: { input: "#last_name", err: "#last_nameError" },
+    first_name: { input: "#first_name", err: "#first_nameError" },
     email: { input: "#email", err: "#emailError" },
     password: { input: "#password", err: "#passwordError" },
     confirm_password: { input: "#confirm_password", err: "#confirmPasswordError" },
-    telephone: { input: "#telephone", err: "#telephoneError" },
+    phone: { input: "#phone", err: "#phoneError" },
   };
 
-  function setStatus(type, msg) {
+  function setStatus(type, message) {
     if (!statusBox) return;
-    if (!msg) {
+    if (!message) {
       statusBox.className = "alert d-none";
       statusBox.textContent = "";
       return;
     }
     statusBox.className = `alert alert-${type}`;
-    statusBox.textContent = msg;
+    statusBox.textContent = message;
   }
 
   function clearFeedback() {
-    Object.keys(map).forEach((k) => {
-      const input = document.querySelector(map[k].input);
-      const err = document.querySelector(map[k].err);
+    Object.keys(map).forEach((key) => {
+      const input = document.querySelector(map[key].input);
+      const error = document.querySelector(map[key].err);
       input.classList.remove("is-invalid", "is-valid");
-      if (err) err.textContent = "";
+      if (error) error.textContent = "";
     });
     setStatus(null, "");
   }
 
+  function setSubmitting(isSubmitting) {
+    submitButton.disabled = isSubmitting;
+    submitButton.setAttribute("aria-busy", isSubmitting ? "true" : "false");
+    submitSpinner.classList.toggle("d-none", !isSubmitting);
+    submitButtonText.textContent = isSubmitting ? "Envoi en cours…" : "Créer mon compte";
+  }
+
   function applyServerResult(data) {
-    if (data.values && data.values.telephone) {
-      document.querySelector("#telephone").value = data.values.telephone;
+    if (data.values && typeof data.values.phone === "string") {
+      document.querySelector("#phone").value = data.values.phone;
     }
 
-    Object.keys(map).forEach((k) => {
-      const input = document.querySelector(map[k].input);
-      const err = document.querySelector(map[k].err);
-      const msg = (data.errors && data.errors[k]) ? data.errors[k] : "";
+    Object.keys(map).forEach((key) => {
+      const input = document.querySelector(map[key].input);
+      const error = document.querySelector(map[key].err);
+      const message = (data.errors && data.errors[key]) ? data.errors[key] : "";
 
-      if (msg) {
+      if (message) {
         input.classList.add("is-invalid");
         input.classList.remove("is-valid");
-        if (err) err.textContent = msg;
+        if (error) error.textContent = message;
       } else {
         input.classList.remove("is-invalid");
         input.classList.add("is-valid");
-        if (err) err.textContent = "";
+        if (error) error.textContent = "";
       }
     });
 
     if (data.errors && data.errors._global) {
       setStatus("warning", data.errors._global);
+    } else {
+      setStatus(null, "");
     }
   }
 
   async function callValidate() {
-    const fd = new FormData(form);
-    const res = await fetch("/api/validate/register", {
+    const formData = new FormData(form);
+    const response = await fetch("/api/validate/register", {
       method: "POST",
-      body: fd,
+      body: formData,
       headers: { "X-Requested-With": "XMLHttpRequest" },
     });
-    if (!res.ok) throw new Error("Erreur serveur lors de la validation.");
-    return res.json();
+    const data = await response.json();
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        errors: {
+          _global: data.errors && data.errors._global
+            ? data.errors._global
+            : "La validation n’a pas pu être effectuée. Réessayez."
+        },
+        values: data.values || {}
+      };
+    }
+
+    return data;
   }
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
     clearFeedback();
+    setSubmitting(true);
 
     try {
       const data = await callValidate();
       applyServerResult(data);
 
       if (data.ok) {
-        setStatus("success", "Validation OK ✅ Envoi en cours...");
+        setStatus("info", "Envoi de la demande d’inscription.");
         form.submit();
       } else {
-        setStatus("danger", "Veuillez corriger les erreurs.");
+        if (!(data.errors && data.errors._global)) {
+          setStatus("danger", "Veuillez corriger les erreurs.");
+        }
+        setSubmitting(false);
       }
-    } catch (err) {
-      setStatus("warning", err.message || "Une erreur est survenue.");
+    } catch (_) {
+      setStatus("warning", "La demande n’a pas pu être envoyée. Réessayez.");
+      setSubmitting(false);
     }
   });
 
-  Object.keys(map).forEach((k) => {
-    document.querySelector(map[k].input).addEventListener("blur", async () => {
+  Object.keys(map).forEach((key) => {
+    document.querySelector(map[key].input).addEventListener("blur", async () => {
       try {
         const data = await callValidate();
         applyServerResult(data);
-      } catch (_) {}
+      } catch (_) {
+        setStatus("warning", "La validation est momentanément indisponible.");
+      }
     });
   });
 });

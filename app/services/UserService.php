@@ -6,7 +6,11 @@ class UserService {
   public function register(array $values, $plainPassword) {
     $hash = password_hash((string)$plainPassword, PASSWORD_DEFAULT);
     return $this->repo->create(
-      $values['nom'], $values['prenom'], $values['email'], $hash, $values['telephone']
+      $values['last_name'],
+      $values['first_name'],
+      $values['email'],
+      $hash,
+      $values['phone']
     );
   }
 }

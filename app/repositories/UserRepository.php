@@ -9,12 +9,20 @@ class UserRepository {
     return (bool)$st->fetchColumn();
   }
 
-  public function create($nom, $prenom, $email, $hash, $telephone) {
+  public function create($lastName, $firstName, $email, $hash, $phone) {
     $st = $this->pdo->prepare("
-      INSERT INTO users(nom, prenom, email, password_hash, telephone)
-      VALUES(?,?,?,?,?)
+      INSERT INTO users(
+        last_name, first_name, email, password_hash, phone, role, status
+      )
+      VALUES(?,?,?,?,?,'user','pending')
     ");
-    $st->execute([(string)$nom, (string)$prenom, (string)$email, (string)$hash, (string)$telephone]);
+    $st->execute([
+      (string)$lastName,
+      (string)$firstName,
+      (string)$email,
+      (string)$hash,
+      (string)$phone
+    ]);
     return $this->pdo->lastInsertId();
   }
 }
