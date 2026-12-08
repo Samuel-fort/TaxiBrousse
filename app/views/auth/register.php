@@ -1,27 +1,9 @@
-<?php
-function e($v){ return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
-function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? 'is-invalid' : ''; }
-?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <title>Inscription</title>
-  <link rel="stylesheet" href="/css/bootstrap.min.css">
-</head>
-<body class="bg-light">
-<div class="container mt-5">
-  <div class="row justify-content-center">
-    <div class="col-md-6">
-      <div class="card">
-        <div class="card-header text-center"><h4>Inscription utilisateur</h4></div>
-        <div class="card-body">
-
-          <?php if (!empty($success)): ?>
-            <div class="alert alert-success">Inscription réussie ✅</div>
-          <?php endif; ?>
-
-          <form id="registerForm" method="post" action="/register" novalidate>
+<?php function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? 'is-invalid' : ''; } ?>
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <h1 class="h3 mb-4">Inscription utilisateur</h1>
+    <form id="registerForm" method="post" action="/register" novalidate>
+            <?= csrf_field() ?>
             <div id="formStatus" class="alert d-none"></div>
 
             <div class="mb-3">
@@ -61,13 +43,7 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
             </div>
 
             <button class="btn btn-primary w-100" type="submit">S'inscrire</button>
-          </form>
-
-          <script src="/js/validation-ajax.js" defer></script>
-        </div>
-      </div>
-    </div>
+    </form>
+    <script src="/js/validation-ajax.js" defer></script>
   </div>
 </div>
-</body>
-</html>

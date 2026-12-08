@@ -4,7 +4,7 @@ Réponds et écris l'interface en français. Code (classes, tables, colonnes) en
 Fais uniquement ce que demande le prompt, sans fonctionnalité en plus. Aucun commit : je le fais moi-même.
 
 ## Pile
-- PHP compatible 7.4 (pas de match, enum, ?->, arguments nommés), FlightPHP 2, SQLite via PDO, Bootstrap 5 local.
+- PHP compatible 7.4 (pas de match, enum, ?->, arguments nommés), FlightPHP 3, SQLite via PDO, Bootstrap 5 local.
 - Lancement : `php -S localhost:8000 -t public`. URL absolues depuis la racine (`/clients`).
 - Autoload par classmap : lancer `composer dump-autoload` après toute nouvelle classe.
 

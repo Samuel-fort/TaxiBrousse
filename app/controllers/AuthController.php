@@ -2,21 +2,31 @@
 class AuthController {
 
   public static function showRegister() {
-    Flight::render('auth/register', [
+    render('auth/register', [
+      'title' => 'Inscription',
       'values' => ['nom'=>'','prenom'=>'','email'=>'','telephone'=>''],
-      'errors' => ['nom'=>'','prenom'=>'','email'=>'','password'=>'','confirm_password'=>'','telephone'=>''],
-      'success' => false
+      'errors' => ['nom'=>'','prenom'=>'','email'=>'','password'=>'','confirm_password'=>'','telephone'=>'']
     ]);
   }
 
   public static function validateRegisterAjax() {
     header('Content-Type: application/json; charset=utf-8');
 
+    $req = Flight::request();
+    $csrfToken = isset($req->data->csrf_token) ? $req->data->csrf_token : null;
+    if (!verify_csrf_token($csrfToken)) {
+      http_response_code(403);
+      Flight::json([
+        'ok' => false,
+        'errors' => ['_global' => 'La vérification de sécurité a échoué. Rechargez la page.'],
+        'values' => []
+      ]);
+      return;
+    }
+
     try {
       $pdo  = Flight::db();
       $repo = new UserRepository($pdo);
-
-      $req = Flight::request();
 
       $input = [
         'nom' => $req->data->nom,
@@ -35,6 +45,7 @@ class AuthController {
         'values' => $res['values'],
       ]);
     } catch (Throwable $e) {
+      log_error($e);
       http_response_code(500);
       Flight::json([
         'ok' => false,
@@ -45,11 +56,17 @@ class AuthController {
   }
 
   public static function postRegister() {
+    $req = Flight::request();
+    $csrfToken = isset($req->data->csrf_token) ? $req->data->csrf_token : null;
+    if (!verify_csrf_token($csrfToken)) {
+      http_response_code(403);
+      echo 'La vérification de sécurité a échoué. Rechargez la page.';
+      return;
+    }
+
     $pdo  = Flight::db();
     $repo = new UserRepository($pdo);
     $svc  = new UserService($repo);
-
-    $req = Flight::request();
 
     $input = [
       'nom' => $req->data->nom,
@@ -64,18 +81,15 @@ class AuthController {
 
     if ($res['ok']) {
       $svc->register($res['values'], (string)$input['password']);
-      Flight::render('auth/register', [
-        'values' => ['nom'=>'','prenom'=>'','email'=>'','telephone'=>''],
-        'errors' => ['nom'=>'','prenom'=>'','email'=>'','password'=>'','confirm_password'=>'','telephone'=>''],
-        'success' => true
-      ]);
-      return;
+      flash('success', 'Inscription réussie.');
+      Flight::redirect('/');
+      exit;
     }
 
-    Flight::render('auth/register', [
+    render('auth/register', [
+      'title' => 'Inscription',
       'values' => $res['values'],
-      'errors' => $res['errors'],
-      'success' => false
+      'errors' => $res['errors']
     ]);
   }
 }

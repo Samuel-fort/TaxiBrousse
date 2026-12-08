@@ -1,4 +1,4 @@
 <?php
 Flight::route('GET /', function () {
-    echo 'Hello';
+    render('home', array('title' => 'Accueil'));
 });
