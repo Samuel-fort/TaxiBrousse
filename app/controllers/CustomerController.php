@@ -138,6 +138,62 @@ class CustomerController
         exit;
     }
 
+    public static function confirmDelete($id)
+    {
+        Auth::requireRole('user');
+        $customer = self::findCustomerOr404($id);
+        if ($customer === null) {
+            return;
+        }
+
+        $queryParams = Flight::request()->query->getData();
+        render('customers/delete', array(
+            'title' => 'Supprimer un passager',
+            'customer' => $customer,
+            'action' => '/clients/' . (int)$id . '/delete' . self::querySuffix($queryParams),
+            'cancelUrl' => '/clients/' . (int)$id . self::querySuffix($queryParams)
+        ));
+    }
+
+    public static function delete($id)
+    {
+        Auth::requireRole('user');
+        $request = Flight::request();
+        $customer = self::findCustomerOr404($id);
+        if ($customer === null) {
+            return;
+        }
+        if (!self::verifyCsrf($request)) {
+            flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
+            Flight::redirect('/clients/' . (int)$id . '/delete' . self::querySuffix($request->query->getData()));
+            exit;
+        }
+
+        $repository = new CustomerRepository(Flight::db());
+        if ($repository->softDeleteIfNoUpcomingConfirmedOrders((int)$id)) {
+            flash('success', 'Le passager a été supprimé.');
+            Flight::redirect(self::listUrl($request->query->getData()));
+            exit;
+        }
+
+        if (!$repository->findActiveById((int)$id)) {
+            http_response_code(404);
+            render('errors/404', array('title' => 'Page introuvable'));
+            return;
+        }
+
+        if ($repository->hasUpcomingConfirmedOrders((int)$id)) {
+            flash(
+                'danger',
+                'Suppression impossible : ce passager a une réservation confirmée pour un départ à venir.'
+            );
+        } else {
+            flash('danger', 'Le passager n’a pas pu être supprimé. Réessayez.');
+        }
+        Flight::redirect('/clients/' . (int)$id . '/delete' . self::querySuffix($request->query->getData()));
+        exit;
+    }
+
     public static function show($id)
     {
         Auth::requireRole('user');
@@ -189,6 +245,8 @@ class CustomerController
             'orders' => $orders,
             'returnUrl' => $returnUrl,
             'editUrl' => '/clients/' . (int)$id . '/edit'
+                . self::querySuffix(Flight::request()->query->getData()),
+            'deleteUrl' => '/clients/' . (int)$id . '/delete'
                 . self::querySuffix(Flight::request()->query->getData())
         ));
     }

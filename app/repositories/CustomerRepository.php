@@ -131,4 +131,51 @@ class CustomerRepository
 
         return $statement->rowCount() > 0;
     }
+
+    public function hasUpcomingConfirmedOrders($id)
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT 1
+             FROM orders o
+             INNER JOIN order_lines ol ON ol.order_id = o.id
+             INNER JOIN products p ON p.id = ol.product_id
+             WHERE o.customer_id = :customer_id
+                AND o.status = :status
+                AND o.deleted_at IS NULL
+                AND p.departure_at > CURRENT_TIMESTAMP
+             LIMIT 1'
+        );
+        $statement->execute(array(
+            ':customer_id' => (int)$id,
+            ':status' => 'confirmed'
+        ));
+
+        return (bool)$statement->fetchColumn();
+    }
+
+    public function softDeleteIfNoUpcomingConfirmedOrders($id)
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE customers
+             SET deleted_at = CURRENT_TIMESTAMP
+             WHERE id = :id
+                AND deleted_at IS NULL
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM orders o
+                    INNER JOIN order_lines ol ON ol.order_id = o.id
+                    INNER JOIN products p ON p.id = ol.product_id
+                    WHERE o.customer_id = customers.id
+                        AND o.status = :status
+                        AND o.deleted_at IS NULL
+                        AND p.departure_at > CURRENT_TIMESTAMP
+                )'
+        );
+        $statement->execute(array(
+            ':id' => (int)$id,
+            ':status' => 'confirmed'
+        ));
+
+        return $statement->rowCount() > 0;
+    }
 }
