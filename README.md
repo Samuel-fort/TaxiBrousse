@@ -39,10 +39,10 @@ composer install
 Démarrer le serveur PHP intégré depuis la racine du projet :
 =======
 
-Créer la base de données à partir du schéma :
+Créer la base de données avec son schéma et les données de démonstration :
 
 ```bash
-sqlite3 database/taxibrousse.sqlite < database/schema.sql
+php database/init.php
 ```
 
 ## Lancement
