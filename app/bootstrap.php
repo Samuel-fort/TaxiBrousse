@@ -1,5 +1,9 @@
 <?php
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    $cookieParams = session_get_cookie_params();
+    $cookieParams['httponly'] = true;
+    $cookieParams['samesite'] = 'Lax';
+    session_set_cookie_params($cookieParams);
     session_start();
 }
 
