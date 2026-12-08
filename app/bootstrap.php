@@ -5,6 +5,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/services/Auth.php';
 
 Flight::register('db', 'PDO', array(
     'sqlite:' . DB_PATH,
@@ -40,3 +41,5 @@ Flight::map('error', function ($error) {
 foreach (glob(__DIR__ . '/routes/*.php') as $routeFile) {
     require_once $routeFile;
 }
+
+Auth::currentUser();

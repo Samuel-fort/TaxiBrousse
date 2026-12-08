@@ -54,19 +54,14 @@ function log_error(Throwable $error)
 
 function render($view, array $data = array())
 {
-    $role = 'visitor';
-    if (isset($_SESSION['user'])
-        && is_array($_SESSION['user'])
-        && isset($_SESSION['user']['role'])
-        && is_string($_SESSION['user']['role'])) {
-        $role = $_SESSION['user']['role'];
-    }
-
+    $menuItems = require __DIR__ . '/menu.php';
+    $menuItems = array_values(array_filter($menuItems, function ($item) {
+        return isset($item['role']) && Auth::hasRole($item['role']);
+    }));
     Flight::render($view, array_merge($data, array('csrfToken' => csrf_token())), 'content');
     Flight::render('layout', array(
         'title' => isset($data['title']) ? $data['title'] : 'Taxi-brousse',
-        'menuItems' => require __DIR__ . '/menu.php',
-        'role' => $role,
+        'menuItems' => $menuItems,
         'messages' => flash()
     ));
 }
