@@ -1,6 +1,2 @@
 <?php
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'tp_validation');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_CHARSET', 'utf8mb4');
+define('DB_PATH', dirname(__DIR__) . '/database/taxibrousse.sqlite');
