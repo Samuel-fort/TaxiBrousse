@@ -12,11 +12,21 @@ class OrderService
 
     public function create($userId, $customerId, $quantities)
     {
+        return $this->saveReservation($userId, null, $customerId, $quantities);
+    }
+
+    public function update($orderId, $customerId, $quantities)
+    {
+        return $this->saveReservation(null, $orderId, $customerId, $quantities);
+    }
+
+    private function saveReservation($userId, $orderId, $customerId, $quantities)
+    {
         $customerId = $this->parsePositiveInteger($customerId);
         $quantitiesResult = $this->normalizeQuantities($quantities);
         $values = array(
             'customer_id' => $customerId === false ? '' : $customerId,
-            'quantities' => $quantitiesResult['quantities']
+            'quantities' => $quantitiesResult['values']
         );
         $errors = array(
             'customer_id' => '',
@@ -35,21 +45,61 @@ class OrderService
             return array('valid' => false, 'values' => $values, 'errors' => $errors);
         }
 
+        $orderId = $orderId === null ? null : $this->parsePositiveInteger($orderId);
+        if ($orderId === false) {
+            return array(
+                'valid' => false,
+                'state' => 'not_found',
+                'values' => $values,
+                'errors' => array('order' => 'Cette réservation est introuvable.')
+            );
+        }
+
         $transactionStarted = false;
         try {
             $this->pdo->exec('BEGIN IMMEDIATE');
             $transactionStarted = true;
 
-            if (!$this->repository->activeCustomerExists($customerId)) {
-                $errors['customer_id'] = 'Ce passager n’est pas disponible.';
-                $this->pdo->exec('ROLLBACK');
-                $transactionStarted = false;
-                return array('valid' => false, 'values' => $values, 'errors' => $errors);
+            if ($orderId !== null) {
+                $order = $this->repository->findActiveOrder($orderId);
+                if (!$order) {
+                    $this->pdo->exec('ROLLBACK');
+                    $transactionStarted = false;
+                    return array(
+                        'valid' => false,
+                        'state' => 'not_found',
+                        'values' => $values,
+                        'errors' => array('order' => 'Cette réservation est introuvable.')
+                    );
+                }
+                if ($order['status'] !== 'confirmed') {
+                    $this->pdo->exec('ROLLBACK');
+                    $transactionStarted = false;
+                    return array(
+                        'valid' => false,
+                        'state' => 'not_editable',
+                        'values' => $values,
+                        'errors' => array('order' => 'Seules les réservations confirmées peuvent être modifiées.')
+                    );
+                }
+                if ($this->repository->orderHasPastOrDeletedProducts($orderId)) {
+                    $this->pdo->exec('ROLLBACK');
+                    $transactionStarted = false;
+                    return array(
+                        'valid' => false,
+                        'state' => 'not_editable',
+                        'values' => $values,
+                        'errors' => array('order' => 'Cette réservation contient un départ passé ou supprimé et ne peut plus être modifiée.')
+                    );
+                }
             }
 
-            $products = $this->repository->findProductsForReservation(
-                array_keys($quantitiesResult['quantities'])
-            );
+            if (!$this->repository->activeCustomerExists($customerId)) {
+                $errors['customer_id'] = 'Ce passager n’est pas disponible.';
+            }
+
+            $productIds = array_keys($quantitiesResult['quantities']);
+            $products = $this->repository->findProductsForReservation($productIds, $orderId);
             foreach ($quantitiesResult['quantities'] as $productId => $quantity) {
                 if (!isset($products[$productId])) {
                     $errors['product_' . $productId] = 'Ce départ n’est plus disponible.';
@@ -75,7 +125,13 @@ class OrderService
                 }
             }
 
-            $orderId = $this->repository->createOrder($customerId, $userId);
+            if ($orderId === null) {
+                $orderId = $this->repository->createOrder($customerId, $userId);
+            } else {
+                $this->repository->updateOrderCustomer($orderId, $customerId);
+                $this->repository->deleteOrderLines($orderId);
+            }
+
             foreach ($quantitiesResult['quantities'] as $productId => $quantity) {
                 $this->repository->createOrderLine(
                     $orderId,
@@ -102,21 +158,25 @@ class OrderService
         if (!is_array($quantities)) {
             return array(
                 'quantities' => array(),
+                'values' => array(),
                 'error' => 'Les départs sélectionnés sont invalides.'
             );
         }
 
         $normalized = array();
+        $values = array();
         foreach ($quantities as $productId => $quantity) {
             $productId = $this->parsePositiveInteger($productId);
             if ($productId === false || !is_scalar($quantity)) {
                 return array(
                     'quantities' => $normalized,
+                    'values' => $values,
                     'error' => 'Une quantité de départ est invalide.'
                 );
             }
 
             $quantity = trim((string)$quantity);
+            $values[$productId] = $quantity;
             if ($quantity === '0' || $quantity === '') {
                 continue;
             }
@@ -125,13 +185,14 @@ class OrderService
             if ($quantity === false) {
                 return array(
                     'quantities' => $normalized,
+                    'values' => $values,
                     'error' => 'Chaque quantité doit être un nombre entier supérieur à zéro.'
                 );
             }
             $normalized[$productId] = $quantity;
         }
 
-        return array('quantities' => $normalized, 'error' => '');
+        return array('quantities' => $normalized, 'values' => $values, 'error' => '');
     }
 
     private function parsePositiveInteger($value)

@@ -1,7 +1,11 @@
-<h1>Nouvelle réservation</h1>
+<h1><?= e($title) ?></h1>
 
-<form method="post" action="/orders">
+<form method="post" action="<?= e($action) ?>">
   <?= csrf_field() ?>
+
+  <?php if (!empty($errors['order'])): ?>
+    <p class="text-danger" role="alert"><?= e($errors['order']) ?></p>
+  <?php endif; ?>
 
   <div class="mb-3">
     <label for="customer_id" class="form-label">Passager</label>
@@ -92,4 +96,5 @@
   <?php if (!empty($customers) && !empty($products)): ?>
     <button class="btn btn-primary" type="submit">Enregistrer la réservation</button>
   <?php endif; ?>
+  <a class="btn btn-secondary" href="<?= e($cancelUrl) ?>">Annuler</a>
 </form>
