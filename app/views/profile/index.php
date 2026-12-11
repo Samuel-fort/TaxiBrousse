@@ -54,3 +54,5 @@
 
   <button class="btn btn-primary" type="submit">Enregistrer les modifications</button>
 </form>
+
+<?php require __DIR__ . '/../partials/audit-history.php'; ?>

@@ -38,3 +38,5 @@
     </tbody>
   </table>
 <?php endif; ?>
+
+<?php require __DIR__ . '/../partials/audit-history.php'; ?>

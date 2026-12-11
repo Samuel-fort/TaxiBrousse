@@ -17,7 +17,8 @@ class ProfileController
             'title' => 'Profil',
             'profile' => $profile,
             'errors' => array(),
-            'values' => self::profileValues($profile)
+            'values' => self::profileValues($profile),
+            'history' => AuditLog::history('user', (int)$user['id'])
         ));
     }
 
@@ -53,6 +54,7 @@ class ProfileController
         $result = $service->updateProfile((int)$user['id'], $input);
 
         if ($result['ok']) {
+            AuditLog::record('updated', 'user', (int)$user['id'], (int)$user['id']);
             flash('success', 'Votre profil a été mis à jour.');
             Flight::redirect('/profile');
             exit;
@@ -62,7 +64,8 @@ class ProfileController
             'title' => 'Profil',
             'profile' => $profileView,
             'errors' => $result['errors'],
-            'values' => array_merge(self::profileValues($profile), $result['values'])
+            'values' => array_merge(self::profileValues($profile), $result['values']),
+            'history' => AuditLog::history('user', (int)$user['id'])
         ));
     }
 

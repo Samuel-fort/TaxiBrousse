@@ -116,7 +116,7 @@ class PasswordResetRepository
             }
 
             $this->pdo->commit();
-            return true;
+            return (int)$userId;
         } catch (Throwable $error) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

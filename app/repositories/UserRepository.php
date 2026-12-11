@@ -137,10 +137,12 @@ class UserRepository {
   public function updateStatus($id, $status) {
     $st = $this->pdo->prepare("UPDATE users SET status = ? WHERE id = ?");
     $st->execute([(string)$status, (int)$id]);
+    return $st->rowCount() > 0;
   }
 
   public function updateRole($id, $role) {
     $st = $this->pdo->prepare("UPDATE users SET role = ? WHERE id = ?");
     $st->execute([(string)$role, (int)$id]);
+    return $st->rowCount() > 0;
   }
 }

@@ -13,7 +13,7 @@ class TrashController
 
     public static function restore($type, $id)
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         $validTypes = array('customer', 'category', 'product', 'order');
         if (!in_array($type, $validTypes, true) || !is_string($id) || !ctype_digit($id) || (int)$id < 1) {
@@ -33,6 +33,7 @@ class TrashController
 
         $restored = (new TrashRepository(Flight::db()))->restore($type, (int)$id);
         if ($restored) {
+            AuditLog::record('restored', $type, (int)$id, (int)$manager['id']);
             flash('success', 'L’élément a été restauré.');
         } else {
             flash('danger', 'Restauration impossible : vérifiez que le parent est actif et que les places sont disponibles.');

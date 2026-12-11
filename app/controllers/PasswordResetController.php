@@ -74,6 +74,7 @@ class PasswordResetController
         );
 
         if ($result['ok']) {
+            AuditLog::record('password_reset', 'user', (int)$result['user_id']);
             flash('success', 'Votre mot de passe a été modifié. Vous pouvez vous connecter.');
             Flight::redirect('/login');
             exit;

@@ -7,5 +7,7 @@ return array(
     array('label' => 'Tableau de bord', 'url' => '/dashboard', 'role' => 'manager'),
     array('label' => 'Corbeille', 'url' => '/trash', 'role' => 'manager'),
     array('label' => 'Comptes', 'url' => '/users', 'role' => 'admin'),
+    array('label' => 'Journal', 'url' => '/audit', 'role' => 'admin'),
+    array('label' => 'Journal', 'url' => '/audit', 'role' => 'admin'),
     array('label' => 'Profil', 'url' => '/profile', 'role' => 'user')
 );

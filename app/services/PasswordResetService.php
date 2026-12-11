@@ -45,10 +45,11 @@ class PasswordResetService
         }
 
         $passwordHash = password_hash((string)$password, PASSWORD_DEFAULT);
-        if (!$this->repository->resetPassword(hash('sha256', $token), $passwordHash)) {
+        $userId = $this->repository->resetPassword(hash('sha256', $token), $passwordHash);
+        if ($userId === false) {
             return array('ok' => false, 'error' => 'Ce lien de réinitialisation est invalide ou expiré.');
         }
 
-        return array('ok' => true);
+        return array('ok' => true, 'user_id' => $userId);
     }
 }

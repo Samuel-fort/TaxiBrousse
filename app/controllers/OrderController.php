@@ -123,6 +123,7 @@ class OrderController
         }
 
         flash('success', 'La réservation a été créée.');
+        AuditLog::record('created', 'order', (int)$result['order_id'], (int)$user['id']);
         Flight::redirect('/orders/' . $result['order_id']);
         exit;
     }
@@ -173,6 +174,7 @@ class OrderController
             'title' => 'Réservation',
             'order' => $order,
             'lines' => $lines,
+            'history' => AuditLog::history('order', (int)$order['id']),
             'total' => $total,
             'canEdit' => $canEdit,
             'canManage' => Auth::hasRole('manager'),
@@ -226,7 +228,7 @@ class OrderController
 
     public static function update($id)
     {
-        Auth::requireRole('user');
+        $user = Auth::requireRole('user');
         if (!self::validId($id)) {
             self::notFound();
             return;
@@ -266,6 +268,7 @@ class OrderController
             return;
         }
 
+        AuditLog::record('updated', 'order', (int)$id, (int)$user['id']);
         flash('success', 'La réservation a été modifiée.');
         Flight::redirect('/orders/' . (int)$id);
         exit;
@@ -273,7 +276,7 @@ class OrderController
 
     public static function updatePayment($id)
     {
-        Auth::requireRole('user');
+        $user = Auth::requireRole('user');
         $request = Flight::request();
         if (!self::verifyCsrf($request)) {
             flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
@@ -295,6 +298,7 @@ class OrderController
         if (!$repository->updatePayment((int)$id, (int)$paid)) {
             flash('danger', 'Le paiement ne peut être modifié que pour une réservation confirmée.');
         } else {
+            AuditLog::record('payment_changed', 'order', (int)$id, (int)$user['id']);
             flash('success', (int)$paid === 1
                 ? 'La réservation est marquée comme payée.'
                 : 'La réservation est marquée comme non payée.');
@@ -330,7 +334,7 @@ class OrderController
 
     public static function cancel($id)
     {
-        Auth::requireRole('user');
+        $user = Auth::requireRole('user');
         $request = Flight::request();
         if (!self::verifyCsrf($request)) {
             flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
@@ -348,6 +352,7 @@ class OrderController
             return;
         }
         if ($repository->cancel((int)$id)) {
+            AuditLog::record('cancelled', 'order', (int)$id, (int)$user['id']);
             flash('success', 'La réservation a été annulée.');
         } else {
             flash('danger', 'Cette réservation n’est plus confirmée et ne peut pas être annulée.');
@@ -377,7 +382,7 @@ class OrderController
 
     public static function delete($id)
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         if (!self::verifyCsrf($request)) {
             flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
@@ -400,6 +405,7 @@ class OrderController
             exit;
         }
 
+        AuditLog::record('deleted', 'order', (int)$id, (int)$manager['id']);
         flash('success', 'La réservation a été supprimée.');
         Flight::redirect('/orders' . self::querySuffix($request->query->getData()));
         exit;

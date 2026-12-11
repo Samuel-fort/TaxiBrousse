@@ -80,7 +80,7 @@ class CustomerController
 
     public static function createForm()
     {
-        Auth::requireRole('user');
+        $user = Auth::requireRole('user');
         $request = Flight::request();
         $listUrl = self::listUrl($request->query->getData());
 
@@ -117,6 +117,7 @@ class CustomerController
             return;
         }
 
+        AuditLog::record('created', 'customer', $result['id'], (int)$user['id']);
         flash('success', 'Le passager a été ajouté.');
         Flight::redirect(self::listUrl($request->query->getData()));
         exit;
@@ -142,7 +143,7 @@ class CustomerController
 
     public static function update($id)
     {
-        Auth::requireRole('user');
+        $user = Auth::requireRole('user');
         $request = Flight::request();
         $customer = self::findCustomerOr404($id);
         if ($customer === null) {
@@ -173,6 +174,7 @@ class CustomerController
             return;
         }
 
+        AuditLog::record('updated', 'customer', (int)$id, (int)$user['id']);
         flash('success', 'Les informations du passager ont été modifiées.');
         Flight::redirect(self::listUrl($request->query->getData()));
         exit;
@@ -227,6 +229,7 @@ class CustomerController
             'title' => 'Passager',
             'customer' => $customer,
             'orders' => $orders,
+            'history' => AuditLog::history('customer', (int)$id),
             'returnUrl' => $returnUrl,
             'editUrl' => '/clients/' . (int)$id . '/edit'
                 . self::querySuffix(Flight::request()->query->getData())
@@ -235,7 +238,7 @@ class CustomerController
 
     public static function confirmDelete($id)
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $customer = self::findCustomerOr404($id);
         if ($customer === null) {
             return;
@@ -251,7 +254,7 @@ class CustomerController
 
     public static function delete($id)
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         $customer = self::findCustomerOr404($id);
         if ($customer === null) {
@@ -269,6 +272,7 @@ class CustomerController
             exit;
         }
 
+        AuditLog::record('deleted', 'customer', (int)$id, (int)$manager['id']);
         flash('success', 'Le passager a été supprimé.');
         Flight::redirect('/clients');
         exit;

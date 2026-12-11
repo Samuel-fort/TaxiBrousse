@@ -44,6 +44,36 @@ function verify_csrf_token($token)
         && hash_equals($_SESSION['_csrf_token'], $token);
 }
 
+function audit_action_label($action)
+{
+    $labels = array(
+        'created' => 'Création',
+        'updated' => 'Modification',
+        'deleted' => 'Suppression',
+        'restored' => 'Restauration',
+        'role_changed' => 'Changement de rôle',
+        'status_changed' => 'Changement d’état',
+        'payment_changed' => 'Changement de paiement',
+        'cancelled' => 'Annulation',
+        'password_reset' => 'Réinitialisation du mot de passe'
+    );
+
+    return isset($labels[$action]) ? $labels[$action] : (string)$action;
+}
+
+function audit_entity_label($entity)
+{
+    $labels = array(
+        'customer' => 'Passager',
+        'category' => 'Ligne',
+        'product' => 'Départ',
+        'order' => 'Réservation',
+        'user' => 'Compte'
+    );
+
+    return isset($labels[$entity]) ? $labels[$entity] : (string)$entity;
+}
+
 function log_error(Throwable $error)
 {
     $logEntry = sprintf("[%s] %s%s", date('c'), (string)$error, PHP_EOL);

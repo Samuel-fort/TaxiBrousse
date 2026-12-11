@@ -39,8 +39,13 @@ class UserController
         }
 
         $repository = new UserRepository(Flight::db());
-        $repository->updateStatus($id, $status);
+        if (!$repository->updateStatus($id, $status)) {
+            flash('danger', 'Le compte sélectionné est introuvable.');
+            Flight::redirect('/users');
+            exit;
+        }
 
+        AuditLog::record('status_changed', 'user', $id, (int)$admin['id']);
         $message = $status === 'active'
             ? 'Le compte a été activé.'
             : 'Le compte a été désactivé.';
@@ -76,8 +81,13 @@ class UserController
         }
 
         $repository = new UserRepository(Flight::db());
-        $repository->updateRole($id, $role);
+        if (!$repository->updateRole($id, $role)) {
+            flash('danger', 'Le compte sélectionné est introuvable.');
+            Flight::redirect('/users');
+            exit;
+        }
 
+        AuditLog::record('role_changed', 'user', $id, (int)$admin['id']);
         flash('success', 'Le rôle du compte a été modifié.');
         Flight::redirect('/users');
         exit;
