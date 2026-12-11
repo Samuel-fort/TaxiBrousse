@@ -8,20 +8,38 @@ class ProductRepository
         $this->pdo = $pdo;
     }
 
-    public function countActive()
+    public function countActive($search = '', array $filters = array())
     {
-        $statement = $this->pdo->query(
+        $where = $this->listConditions($search, $filters);
+        $statement = $this->pdo->prepare(
             'SELECT COUNT(*)
              FROM products p
              INNER JOIN categories c ON c.id = p.category_id
-             WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL'
+             WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL' . $where['sql']
         );
+        $statement->execute($where['params']);
 
         return (int)$statement->fetchColumn();
     }
 
-    public function findActivePage($limit, $offset)
+    public function findActivePage(
+        $limit,
+        $offset,
+        $search = '',
+        array $filters = array(),
+        $sort = 'departure_at',
+        $direction = 'asc'
+    )
     {
+        $where = $this->listConditions($search, $filters);
+        $sortColumns = array(
+            'category_name' => 'c.name COLLATE NOCASE',
+            'departure_at' => 'p.departure_at',
+            'price' => 'p.price',
+            'seats_remaining' => 'seats_remaining'
+        );
+        $orderBy = isset($sortColumns[$sort]) ? $sortColumns[$sort] : $sortColumns['departure_at'];
+        $direction = strtolower((string)$direction) === 'desc' ? 'DESC' : 'ASC';
         $statement = $this->pdo->prepare(
             'SELECT
                 p.id,
@@ -41,16 +59,53 @@ class ProductRepository
                     AND o.deleted_at IS NULL
                 GROUP BY ol.product_id
              ) reservations ON reservations.product_id = p.id
-             WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL
-             ORDER BY p.departure_at ASC, p.id ASC
+             WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL' . $where['sql'] . '
+             ORDER BY ' . $orderBy . ' ' . $direction . ', p.id ASC
              LIMIT :limit OFFSET :offset'
         );
+        foreach ($where['params'] as $name => $value) {
+            $statement->bindValue(
+                $name,
+                $value,
+                is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR
+            );
+        }
         $statement->bindValue(':confirmed_status', 'confirmed', PDO::PARAM_STR);
         $statement->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
         $statement->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
         $statement->execute();
 
         return $statement->fetchAll();
+    }
+
+    private function listConditions($search, array $filters)
+    {
+        $conditions = array();
+        $params = array();
+        $search = trim((string)$search);
+        if ($search !== '') {
+            $conditions[] = '(c.name LIKE :search_name OR c.origin LIKE :search_origin
+                OR c.destination LIKE :search_destination OR p.departure_at LIKE :search_departure)';
+            $params[':search_name'] = '%' . $search . '%';
+            $params[':search_origin'] = '%' . $search . '%';
+            $params[':search_destination'] = '%' . $search . '%';
+            $params[':search_departure'] = '%' . $search . '%';
+        }
+
+        if (isset($filters['category_id']) && ctype_digit((string)$filters['category_id'])
+            && (int)$filters['category_id'] > 0) {
+            $conditions[] = 'p.category_id = :category_id';
+            $params[':category_id'] = (int)$filters['category_id'];
+        }
+        if (isset($filters['date']) && $filters['date'] !== '') {
+            $conditions[] = 'substr(p.departure_at, 1, 10) = :departure_date';
+            $params[':departure_date'] = (string)$filters['date'];
+        }
+
+        return array(
+            'sql' => empty($conditions) ? '' : ' AND ' . implode(' AND ', $conditions),
+            'params' => $params
+        );
     }
 
     public function findActiveWithReservations($id)

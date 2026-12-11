@@ -3,15 +3,25 @@
   <p><a class="btn btn-primary" href="<?= e($newUrl) ?>">Ajouter une ligne</a></p>
 <?php endif; ?>
 
+<form method="get" action="/categories" class="row g-2 align-items-end mb-3">
+  <div class="col-md-6">
+    <label for="category-search" class="form-label">Recherche</label>
+    <input id="category-search" class="form-control" type="search" name="q" value="<?= e($search) ?>">
+  </div>
+  <input type="hidden" name="sort" value="<?= e($sort) ?>">
+  <input type="hidden" name="direction" value="<?= e($direction) ?>">
+  <button class="btn btn-primary col-auto" type="submit">Rechercher</button>
+</form>
+
 <?php if (empty($categories)): ?>
-  <p>Aucune ligne enregistrée.</p>
+  <p><?= $hasCriteria ? 'Aucun résultat ne correspond à ces critères.' : 'Aucune ligne enregistrée.' ?></p>
 <?php else: ?>
   <table class="table">
     <thead>
       <tr>
-        <th>Nom</th>
-        <th>Origine</th>
-        <th>Destination</th>
+        <th aria-sort="<?= e($sortStates['name']) ?>"><a href="<?= e($sortLinks['name']) ?>">Nom</a></th>
+        <th aria-sort="<?= e($sortStates['origin']) ?>"><a href="<?= e($sortLinks['origin']) ?>">Origine</a></th>
+        <th aria-sort="<?= e($sortStates['destination']) ?>"><a href="<?= e($sortLinks['destination']) ?>">Destination</a></th>
         <?php if ($canManage): ?><th>Actions</th><?php endif; ?>
       </tr>
     </thead>

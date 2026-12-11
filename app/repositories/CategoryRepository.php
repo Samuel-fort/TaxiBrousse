@@ -8,29 +8,60 @@ class CategoryRepository
         $this->pdo = $pdo;
     }
 
-    public function countActive()
+    public function countActive($search = '')
     {
-        $statement = $this->pdo->query(
-            'SELECT COUNT(*) FROM categories WHERE deleted_at IS NULL'
+        $where = $this->searchCondition($search);
+        $statement = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM categories c WHERE c.deleted_at IS NULL' . $where['sql']
         );
+        $statement->execute($where['params']);
 
         return (int)$statement->fetchColumn();
     }
 
-    public function findActivePage($limit, $offset)
+    public function findActivePage($limit, $offset, $search = '', $sort = 'name', $direction = 'asc')
     {
+        $where = $this->searchCondition($search);
+        $sortColumns = array(
+            'name' => 'c.name COLLATE NOCASE',
+            'origin' => 'c.origin COLLATE NOCASE',
+            'destination' => 'c.destination COLLATE NOCASE'
+        );
+        $orderBy = isset($sortColumns[$sort]) ? $sortColumns[$sort] : $sortColumns['name'];
+        $direction = strtolower((string)$direction) === 'desc' ? 'DESC' : 'ASC';
         $statement = $this->pdo->prepare(
-            'SELECT id, name, origin, destination
-             FROM categories
-             WHERE deleted_at IS NULL
-             ORDER BY name COLLATE NOCASE ASC, id ASC
+            'SELECT c.id, c.name, c.origin, c.destination
+             FROM categories c
+             WHERE c.deleted_at IS NULL' . $where['sql'] . '
+             ORDER BY ' . $orderBy . ' ' . $direction . ', c.id ASC
              LIMIT :limit OFFSET :offset'
         );
+        foreach ($where['params'] as $name => $value) {
+            $statement->bindValue($name, $value, PDO::PARAM_STR);
+        }
         $statement->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
         $statement->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
         $statement->execute();
 
         return $statement->fetchAll();
+    }
+
+    private function searchCondition($search)
+    {
+        $search = trim((string)$search);
+        if ($search === '') {
+            return array('sql' => '', 'params' => array());
+        }
+
+        return array(
+            'sql' => ' AND (c.name LIKE :search_name OR c.origin LIKE :search_origin
+                OR c.destination LIKE :search_destination)',
+            'params' => array(
+                ':search_name' => '%' . $search . '%',
+                ':search_origin' => '%' . $search . '%',
+                ':search_destination' => '%' . $search . '%'
+            )
+        );
     }
 
     public function findActiveWithProducts($id)
