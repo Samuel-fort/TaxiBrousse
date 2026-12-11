@@ -21,7 +21,7 @@
         <th aria-sort="<?= e($sortStates['phone']) ?>"><a href="<?= e($sortLinks['phone']) ?>">Téléphone</a></th>
         <th aria-sort="<?= e($sortStates['cin']) ?>"><a href="<?= e($sortLinks['cin']) ?>">CIN</a></th>
         <th aria-sort="<?= e($sortStates['created_at']) ?>"><a href="<?= e($sortLinks['created_at']) ?>">Date d’ajout</a></th>
-        <th>Action</th>
+        <th>Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -35,7 +35,12 @@
           <td><?= e($customer['phone']) ?></td>
           <td><?= e($customer['cin'] ?? '') ?></td>
           <td><?= e($customer['created_at']) ?></td>
-          <td><a href="<?= e($customer['edit_url']) ?>">Modifier</a></td>
+          <td>
+            <a href="<?= e($customer['edit_url']) ?>">Modifier</a>
+            <?php if ($canManage): ?>
+              <a href="<?= e($customer['delete_url']) ?>">Supprimer</a>
+            <?php endif; ?>
+          </td>
         </tr>
       <?php endforeach; ?>
     </tbody>

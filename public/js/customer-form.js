@@ -7,6 +7,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const spinner = document.querySelector("#customerSubmitSpinner");
   let submitted = false;
 
+  window.addEventListener("pageshow", () => {
+    submitted = false;
+    button.disabled = false;
+    button.setAttribute("aria-busy", "false");
+    buttonText.textContent = "Enregistrer";
+    spinner.classList.add("d-none");
+  });
+
   form.addEventListener("submit", (event) => {
     if (submitted) {
       event.preventDefault();

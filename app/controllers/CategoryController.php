@@ -111,6 +111,7 @@ class CategoryController
             'title' => 'Ligne',
             'category' => $category,
             'products' => $products,
+            'history' => AuditLog::history('category', (int)$id),
             'returnUrl' => '/categories' . $suffix,
             'canManage' => Auth::hasRole('manager'),
             'editUrl' => '/categories/' . (int)$id . '/edit' . $suffix,
@@ -133,7 +134,7 @@ class CategoryController
 
     public static function create()
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         if (!self::verifyCsrf($request)) {
             flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
@@ -154,6 +155,7 @@ class CategoryController
             return;
         }
 
+        AuditLog::record('created', 'category', $result['id'], (int)$manager['id']);
         flash('success', 'La ligne a été créée.');
         Flight::redirect('/categories' . self::querySuffix($request->query->getData()));
         exit;
@@ -180,7 +182,7 @@ class CategoryController
 
     public static function update($id)
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         if (self::findCategoryOr404($id) === null) {
             return;
@@ -209,6 +211,7 @@ class CategoryController
             return;
         }
 
+        AuditLog::record('updated', 'category', (int)$id, (int)$manager['id']);
         flash('success', 'La ligne a été modifiée.');
         Flight::redirect('/categories' . self::querySuffix($request->query->getData()));
         exit;
@@ -234,7 +237,7 @@ class CategoryController
 
     public static function delete($id)
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         if (self::findCategoryOr404($id) === null) {
             return;
@@ -247,6 +250,7 @@ class CategoryController
 
         $repository = new CategoryRepository(Flight::db());
         if ($repository->softDeleteIfNoActiveProducts((int)$id)) {
+            AuditLog::record('deleted', 'category', (int)$id, (int)$manager['id']);
             flash('success', 'La ligne a été supprimée.');
             Flight::redirect('/categories' . self::querySuffix($request->query->getData()));
             exit;

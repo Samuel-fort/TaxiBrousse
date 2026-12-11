@@ -44,6 +44,36 @@ function verify_csrf_token($token)
         && hash_equals($_SESSION['_csrf_token'], $token);
 }
 
+function audit_action_label($action)
+{
+    $labels = array(
+        'created' => 'Création',
+        'updated' => 'Modification',
+        'deleted' => 'Suppression',
+        'restored' => 'Restauration',
+        'role_changed' => 'Changement de rôle',
+        'status_changed' => 'Changement d’état',
+        'payment_changed' => 'Changement de paiement',
+        'cancelled' => 'Annulation',
+        'password_reset' => 'Réinitialisation du mot de passe'
+    );
+
+    return isset($labels[$action]) ? $labels[$action] : (string)$action;
+}
+
+function audit_entity_label($entity)
+{
+    $labels = array(
+        'customer' => 'Passager',
+        'category' => 'Ligne',
+        'product' => 'Départ',
+        'order' => 'Réservation',
+        'user' => 'Compte'
+    );
+
+    return isset($labels[$entity]) ? $labels[$entity] : (string)$entity;
+}
+
 function log_error(Throwable $error)
 {
     $logEntry = sprintf("[%s] %s%s", date('c'), (string)$error, PHP_EOL);
@@ -52,16 +82,87 @@ function log_error(Throwable $error)
     }
 }
 
+function navigation_state($title, array $menuItems)
+{
+    $path = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
+    $path = rtrim(is_string($path) ? $path : '/', '/') ?: '/';
+    $query = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_QUERY);
+    $querySuffix = is_string($query) && $query !== '' ? '?' . $query : '';
+    $activeUrl = null;
+    foreach ($menuItems as &$item) {
+        $item['active'] = $path === $item['url'] || strpos($path, $item['url'] . '/') === 0;
+        if ($item['active']) {
+            $activeUrl = $item['url'];
+        }
+    }
+    unset($item);
+
+    $breadcrumbs = array();
+    if ($path === '/') {
+        $breadcrumbs[] = array('label' => $title, 'url' => null);
+    } else {
+        $breadcrumbs[] = array('label' => 'Accueil', 'url' => '/');
+        if ($activeUrl !== null) {
+            $menuItem = null;
+            foreach ($menuItems as $item) {
+                if ($item['url'] === $activeUrl) {
+                    $menuItem = $item;
+                    break;
+                }
+            }
+
+            if ($path === $activeUrl) {
+                $breadcrumbs[] = array('label' => $title, 'url' => null);
+            } else {
+                $breadcrumbs[] = array(
+                    'label' => $menuItem['label'],
+                    'url' => $activeUrl . $querySuffix
+                );
+                $remainingPath = substr($path, strlen($activeUrl) + 1);
+                $segments = explode('/', $remainingPath);
+                if (isset($segments[0]) && ctype_digit($segments[0])) {
+                    $recordUrl = $activeUrl . '/' . rawurlencode($segments[0]) . $querySuffix;
+                    if (count($segments) === 1) {
+                        $breadcrumbs[] = array('label' => $title, 'url' => null);
+                    } else {
+                        $breadcrumbs[] = array(
+                            'label' => 'Fiche n°' . $segments[0],
+                            'url' => $recordUrl
+                        );
+                        $breadcrumbs[] = array('label' => $title, 'url' => null);
+                    }
+                } else {
+                    $breadcrumbs[] = array('label' => $title, 'url' => null);
+                }
+            }
+        } else {
+            $breadcrumbs[] = array('label' => $title, 'url' => null);
+        }
+    }
+
+    return array('menuItems' => $menuItems, 'breadcrumbs' => $breadcrumbs);
+}
+
 function render($view, array $data = array())
 {
+    $currentUser = Auth::currentUser();
     $menuItems = require __DIR__ . '/menu.php';
     $menuItems = array_values(array_filter($menuItems, function ($item) {
         return isset($item['role']) && Auth::hasRole($item['role']);
     }));
-    Flight::render($view, array_merge($data, array('csrfToken' => csrf_token())), 'content');
+    $navigation = navigation_state(
+        isset($data['title']) ? $data['title'] : 'Taxi-brousse',
+        $menuItems
+    );
+    Flight::render($view, array_merge($data, array(
+        'csrfToken' => csrf_token(),
+        'menuItems' => $navigation['menuItems']
+    )), 'content');
     Flight::render('layout', array(
         'title' => isset($data['title']) ? $data['title'] : 'Taxi-brousse',
-        'menuItems' => $menuItems,
+        'menuItems' => $navigation['menuItems'],
+        'breadcrumbs' => $navigation['breadcrumbs'],
+        'role' => $currentUser === null ? 'visitor' : $currentUser['role'],
         'messages' => flash()
     ));
 }

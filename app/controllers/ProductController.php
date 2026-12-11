@@ -143,6 +143,7 @@ class ProductController
             'title' => 'Départ',
             'product' => $product,
             'reservations' => $reservations,
+            'history' => AuditLog::history('product', (int)$id),
             'returnUrl' => '/products' . $suffix,
             'canManage' => Auth::hasRole('manager'),
             'editUrl' => '/products/' . (int)$id . '/edit' . $suffix,
@@ -166,7 +167,7 @@ class ProductController
 
     public static function create()
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         if (!self::verifyCsrf($request)) {
             flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
@@ -188,6 +189,7 @@ class ProductController
             return;
         }
 
+        AuditLog::record('created', 'product', $result['id'], (int)$manager['id']);
         flash('success', 'Le départ a été créé.');
         Flight::redirect('/products' . self::querySuffix($request->query->getData()));
         exit;
@@ -216,7 +218,7 @@ class ProductController
 
     public static function update($id)
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         if (self::findProductOr404($id) === null) {
             return;
@@ -246,6 +248,7 @@ class ProductController
             return;
         }
 
+        AuditLog::record('updated', 'product', (int)$id, (int)$manager['id']);
         flash('success', 'Le départ a été modifié.');
         Flight::redirect('/products' . self::querySuffix($request->query->getData()));
         exit;
@@ -271,7 +274,7 @@ class ProductController
 
     public static function delete($id)
     {
-        Auth::requireRole('manager');
+        $manager = Auth::requireRole('manager');
         $request = Flight::request();
         if (self::findProductOr404($id) === null) {
             return;
@@ -284,6 +287,7 @@ class ProductController
 
         $repository = new ProductRepository(Flight::db());
         if ($repository->softDeleteIfNoConfirmedReservations((int)$id)) {
+            AuditLog::record('deleted', 'product', (int)$id, (int)$manager['id']);
             flash('success', 'Le départ a été supprimé.');
             Flight::redirect('/products' . self::querySuffix($request->query->getData()));
             exit;
@@ -325,7 +329,7 @@ class ProductController
 
     private static function notFound()
     {
-        http_response_code(404);
+        Flight::response()->status(404);
         render('errors/404', array('title' => 'Page introuvable'));
     }
 

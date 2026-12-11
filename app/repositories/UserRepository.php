@@ -3,10 +3,58 @@ class UserRepository {
   private $pdo;
   public function __construct(PDO $pdo) { $this->pdo = $pdo; }
 
-  public function emailExists($email) {
-    $st = $this->pdo->prepare("SELECT 1 FROM users WHERE email=? LIMIT 1");
-    $st->execute([(string)$email]);
+  public function emailExists($email, $excludeId = null) {
+    if ($excludeId === null) {
+      $st = $this->pdo->prepare("SELECT 1 FROM users WHERE email = ? LIMIT 1");
+      $st->execute([(string)$email]);
+    } else {
+      $st = $this->pdo->prepare("SELECT 1 FROM users WHERE email = ? AND id != ? LIMIT 1");
+      $st->execute([(string)$email, (int)$excludeId]);
+    }
     return (bool)$st->fetchColumn();
+  }
+
+  public function findProfileById($id) {
+    $st = $this->pdo->prepare("
+      SELECT id, last_name, first_name, email, password_hash, phone, role
+      FROM users
+      WHERE id = ?
+      LIMIT 1
+    ");
+    $st->execute([(int)$id]);
+    return $st->fetch();
+  }
+
+  public function updateProfile($id, array $values, $passwordHash = null) {
+    if ($passwordHash === null) {
+      $st = $this->pdo->prepare("
+        UPDATE users
+        SET last_name = ?, first_name = ?, phone = ?, email = ?
+        WHERE id = ?
+      ");
+      $st->execute([
+        $values['last_name'],
+        $values['first_name'],
+        $values['phone'],
+        $values['email'],
+        (int)$id
+      ]);
+      return;
+    }
+
+    $st = $this->pdo->prepare("
+      UPDATE users
+      SET last_name = ?, first_name = ?, phone = ?, email = ?, password_hash = ?
+      WHERE id = ?
+    ");
+    $st->execute([
+      $values['last_name'],
+      $values['first_name'],
+      $values['phone'],
+      $values['email'],
+      (string)$passwordHash,
+      (int)$id
+    ]);
   }
 
   public function findByEmail($email) {
@@ -89,10 +137,12 @@ class UserRepository {
   public function updateStatus($id, $status) {
     $st = $this->pdo->prepare("UPDATE users SET status = ? WHERE id = ?");
     $st->execute([(string)$status, (int)$id]);
+    return $st->rowCount() > 0;
   }
 
   public function updateRole($id, $role) {
     $st = $this->pdo->prepare("UPDATE users SET role = ? WHERE id = ?");
     $st->execute([(string)$role, (int)$id]);
+    return $st->rowCount() > 0;
   }
 }

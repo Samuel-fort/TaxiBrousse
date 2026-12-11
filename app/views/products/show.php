@@ -8,6 +8,8 @@
   </p>
 <?php endif; ?>
 
+<?php require __DIR__ . '/../partials/audit-history.php'; ?>
+
 <dl class="row">
   <dt class="col-sm-3">Date de départ</dt>
   <dd class="col-sm-9"><?= e($product['departure_at']) ?></dd>

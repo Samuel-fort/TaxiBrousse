@@ -140,7 +140,8 @@ class AuthController {
     $res = Validator::validateRegister($input, $repo);
 
     if ($res['ok']) {
-      $svc->register($res['values'], (string)$input['password']);
+      $userId = $svc->register($res['values'], (string)$input['password']);
+      AuditLog::record('created', 'user', (int)$userId);
       flash('success', 'Votre compte attend l’activation par un administrateur.');
       Flight::redirect('/register');
       exit;

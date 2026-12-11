@@ -44,6 +44,8 @@ document.addEventListener("DOMContentLoaded", () => {
     submitButtonText.textContent = isSubmitting ? "Envoi en cours…" : "Créer mon compte";
   }
 
+  window.addEventListener("pageshow", () => setSubmitting(false));
+
   function applyServerResult(data) {
     if (data.values && typeof data.values.phone === "string") {
       document.querySelector("#phone").value = data.values.phone;

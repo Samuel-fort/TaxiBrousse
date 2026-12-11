@@ -68,3 +68,5 @@
     <a class="btn btn-danger" href="<?= e($deleteUrl) ?>">Supprimer</a>
   <?php endif; ?>
 </div>
+
+<?php require __DIR__ . '/../partials/audit-history.php'; ?>

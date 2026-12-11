@@ -166,4 +166,16 @@ class CustomerRepository
 
         return $statement->rowCount() > 0;
     }
+
+    public function softDelete($id)
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE customers
+             SET deleted_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND deleted_at IS NULL'
+        );
+        $statement->execute(array(':id' => (int)$id));
+
+        return $statement->rowCount() > 0;
+    }
 }

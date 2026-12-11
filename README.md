@@ -1,87 +1,53 @@
-<<<<<<< HEAD
 # TaxiBrousse
 
-Application de gestion d’une coopérative de taxi-brousse.
+Application de gestion des passagers, lignes, départs et réservations d’une coopérative de taxi-brousse.
 
 ## Prérequis
 
-- PHP 7.4 ou plus récent
-- Extensions PHP PDO et PDO SQLite
+- PHP 7.4 ou plus récent avec PDO SQLite
 - Composer
 - Git
 
 ## Installation
 
-À la racine du dépôt, installer les dépendances :
-=======
-# Gestion d'une coopérative de taxi-brousse
-
-Application de gestion des passagers, des lignes, des départs et des réservations d'une coopérative.
-
-## Prérequis
-
-- PHP 7.4 ou une version plus récente, avec PDO SQLite activé
-- Composer
-- La commande `sqlite3` pour créer la base de données
-
-## Installation
-
-Depuis le dossier `TaxiBrousse`, installer les dépendances PHP :
->>>>>>> 51c1358 (feat: schéma SQLite)
+Depuis le dossier `TaxiBrousse` :
 
 ```bash
 composer install
-```
-<<<<<<< HEAD
-
-## Lancement
-
-Démarrer le serveur PHP intégré depuis la racine du projet :
-=======
-
-Créer la base de données avec son schéma et les données de démonstration :
-
-```bash
 php database/init.php
+php database/migrate.php
 ```
+
+`database/init.php` recrée la base SQLite locale à partir du schéma et des données de démonstration. Ne l’exécutez pas sur une base contenant des données à conserver. `database/migrate.php` applique les migrations sans réinitialiser les données.
 
 ## Lancement
 
-Depuis le dossier `TaxiBrousse`, lancer le serveur PHP :
->>>>>>> 51c1358 (feat: schéma SQLite)
+Depuis le dossier `TaxiBrousse` :
 
 ```bash
 php -S localhost:8000 -t public
 ```
 
-<<<<<<< HEAD
-Ouvrir ensuite [http://localhost:8000](http://localhost:8000).
+Ouvrir [http://localhost:8000](http://localhost:8000).
 
-## Branches
+## Comptes de démonstration
 
-Créer une branche dédiée à chaque étape de travail, à partir de la branche principale. Utiliser le format `etape/<numero>-<sujet>`, par exemple `etape/01-authentification`. Une branche ne doit contenir que les changements de son étape.
+Mot de passe des comptes : `Demo12345!`
 
-## Format des commits
+| Adresse e-mail | Rôle |
+|---|---|
+| `user@demo.mg` | Utilisateur |
+| `manager@demo.mg` | Gestionnaire |
+| `admin@demo.mg` | Administrateur |
 
-Commencer chaque message de commit par l’un des préfixes suivants, suivi d’une description courte :
+## Documentation
 
-- `feat:` ajout d’une fonctionnalité — `feat: ajouter la gestion des passagers`
-- `fix:` correction d’un problème — `fix: corriger la validation du formulaire`
-- `docs:` modification de la documentation — `docs: préciser le lancement local`
-- `chore:` maintenance ou configuration — `chore: mettre à jour les dépendances`
-=======
-Ouvrir ensuite `http://localhost:8000` dans le navigateur.
+- [Droits d’accès](docs/droits.md)
+- [Modèle de données](docs/modele-donnees.md)
+- [Maquettes](docs/maquettes.md)
+- [Revue de sécurité](docs/revue-securite.md)
+- [Note de recherche](docs/note-recherche.md)
 
 ## Branches et commits
 
-Créer une branche pour chaque étape, avec le nom `etape-<numero>-<sujet>`. Par exemple, la branche de la base de données est `etape-1-base`.
-
-Les messages de commit commencent par un type :
-
-- `feat:` pour une fonctionnalité
-- `fix:` pour une correction
-- `docs:` pour la documentation
-- `chore:` pour une tâche de maintenance
-
-Exemple : `docs: mise à jour du README`.
->>>>>>> 51c1358 (feat: schéma SQLite)
+Une branche dédiée est utilisée par étape, au format `etape-<numero>-<sujet>`. Les messages de commit commencent par `feat:`, `fix:`, `docs:` ou `chore:`.

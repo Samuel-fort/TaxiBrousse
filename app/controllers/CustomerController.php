@@ -56,12 +56,17 @@ class CustomerController
                 . ($queryString !== '' ? '?' . $queryString : '');
             $customer['edit_url'] = '/clients/' . (int)$customer['id'] . '/edit'
                 . ($queryString !== '' ? '?' . $queryString : '');
+            if (Auth::hasRole('manager')) {
+                $customer['delete_url'] = '/clients/' . (int)$customer['id'] . '/delete'
+                    . ($queryString !== '' ? '?' . $queryString : '');
+            }
         }
         unset($customer);
 
         render('customers/index', array(
             'title' => 'Passagers',
             'customers' => $customers,
+            'canManage' => Auth::hasRole('manager'),
             'pagination' => $pagination,
             'newUrl' => '/clients/new' . self::querySuffix($queryParams),
             'search' => $search,
@@ -75,7 +80,7 @@ class CustomerController
 
     public static function createForm()
     {
-        Auth::requireRole('user');
+        $user = Auth::requireRole('user');
         $request = Flight::request();
         $listUrl = self::listUrl($request->query->getData());
 
@@ -112,6 +117,7 @@ class CustomerController
             return;
         }
 
+        AuditLog::record('created', 'customer', $result['id'], (int)$user['id']);
         flash('success', 'Le passager a été ajouté.');
         Flight::redirect(self::listUrl($request->query->getData()));
         exit;
@@ -137,7 +143,7 @@ class CustomerController
 
     public static function update($id)
     {
-        Auth::requireRole('user');
+        $user = Auth::requireRole('user');
         $request = Flight::request();
         $customer = self::findCustomerOr404($id);
         if ($customer === null) {
@@ -168,6 +174,7 @@ class CustomerController
             return;
         }
 
+        AuditLog::record('updated', 'customer', (int)$id, (int)$user['id']);
         flash('success', 'Les informations du passager ont été modifiées.');
         Flight::redirect(self::listUrl($request->query->getData()));
         exit;
@@ -222,10 +229,53 @@ class CustomerController
             'title' => 'Passager',
             'customer' => $customer,
             'orders' => $orders,
+            'history' => AuditLog::history('customer', (int)$id),
             'returnUrl' => $returnUrl,
             'editUrl' => '/clients/' . (int)$id . '/edit'
                 . self::querySuffix(Flight::request()->query->getData())
         ));
+    }
+
+    public static function confirmDelete($id)
+    {
+        $manager = Auth::requireRole('manager');
+        $customer = self::findCustomerOr404($id);
+        if ($customer === null) {
+            return;
+        }
+
+        render('customers/delete', array(
+            'title' => 'Supprimer un passager',
+            'customer' => $customer,
+            'action' => '/clients/' . (int)$id . '/delete',
+            'cancelUrl' => '/clients/' . (int)$id
+        ));
+    }
+
+    public static function delete($id)
+    {
+        $manager = Auth::requireRole('manager');
+        $request = Flight::request();
+        $customer = self::findCustomerOr404($id);
+        if ($customer === null) {
+            return;
+        }
+        if (!self::verifyCsrf($request)) {
+            flash('danger', 'La vérification de sécurité a échoué. Rechargez la page puis réessayez.');
+            Flight::redirect('/clients/' . (int)$id . '/delete');
+            exit;
+        }
+
+        if (!(new CustomerRepository(Flight::db()))->softDelete((int)$id)) {
+            flash('danger', 'Le passager n’a pas pu être supprimé. Réessayez.');
+            Flight::redirect('/clients/' . (int)$id);
+            exit;
+        }
+
+        AuditLog::record('deleted', 'customer', (int)$id, (int)$manager['id']);
+        flash('success', 'Le passager a été supprimé.');
+        Flight::redirect('/clients');
+        exit;
     }
 
     private static function findCustomerOr404($id)

@@ -21,5 +21,6 @@
 
       <button class="btn btn-primary" type="submit">Se connecter</button>
     </form>
+    <p class="mt-3"><a href="/forgot-password">Mot de passe oublié ?</a></p>
   </div>
 </div>
