@@ -329,7 +329,7 @@ class ProductController
 
     private static function notFound()
     {
-        http_response_code(404);
+        Flight::response()->status(404);
         render('errors/404', array('title' => 'Page introuvable'));
     }
 
