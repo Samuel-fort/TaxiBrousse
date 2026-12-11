@@ -13,7 +13,7 @@
     <ul class="navbar-nav">
       <?php foreach ($menuItems as $item): ?>
         <li class="nav-item">
-          <a class="nav-link" href="<?= e($item['url']) ?>"><?= e($item['label']) ?></a>
+          <a class="nav-link<?= $item['active'] ? ' active' : '' ?>" href="<?= e($item['url']) ?>"<?= $item['active'] ? ' aria-current="page"' : '' ?>><?= e($item['label']) ?></a>
         </li>
       <?php endforeach; ?>
       <?php if ($role === 'visitor'): ?>
@@ -35,11 +35,62 @@
   </nav>
 </header>
 <main class="container py-4">
+  <nav aria-label="Fil d’Ariane" class="mb-3">
+    <ol class="breadcrumb">
+      <?php foreach ($breadcrumbs as $breadcrumb): ?>
+        <li class="breadcrumb-item<?= $breadcrumb['url'] === null ? ' active' : '' ?>"<?= $breadcrumb['url'] === null ? ' aria-current="page"' : '' ?>>
+          <?php if ($breadcrumb['url'] !== null): ?>
+            <a href="<?= e($breadcrumb['url']) ?>"><?= e($breadcrumb['label']) ?></a>
+          <?php else: ?>
+            <?= e($breadcrumb['label']) ?>
+          <?php endif; ?>
+        </li>
+      <?php endforeach; ?>
+    </ol>
+  </nav>
   <?php foreach ($messages as $message): ?>
     <div class="alert alert-<?= e($message['type']) ?>" role="status"><?= e($message['message']) ?></div>
   <?php endforeach; ?>
   <?= $content ?>
 </main>
+<script>
+document.addEventListener('submit', function (event) {
+  var form = event.target;
+  if (!(form instanceof HTMLFormElement) || event.defaultPrevented
+      || form.querySelector('button[aria-busy="true"]')) {
+    return;
+  }
+  if (form.dataset.submitting === 'true') {
+    event.preventDefault();
+    return;
+  }
+
+  form.dataset.submitting = 'true';
+  var button = form.querySelector('button[type="submit"]:not(:disabled)');
+  if (button) {
+    button.dataset.originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = '';
+    var spinner = document.createElement('span');
+    spinner.className = 'spinner-border spinner-border-sm me-2';
+    spinner.setAttribute('aria-hidden', 'true');
+    button.appendChild(spinner);
+    button.appendChild(document.createTextNode('Envoi en cours…'));
+  }
+});
+
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('form[data-submitting="true"]').forEach(function (form) {
+    form.dataset.submitting = 'false';
+    var button = form.querySelector('button[type="submit"]');
+    if (button && button.dataset.originalLabel !== undefined) {
+      button.textContent = button.dataset.originalLabel;
+      button.disabled = false;
+      delete button.dataset.originalLabel;
+    }
+  });
+});
+</script>
 <script src="/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
