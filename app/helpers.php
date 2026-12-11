@@ -54,6 +54,7 @@ function log_error(Throwable $error)
 
 function render($view, array $data = array())
 {
+    $currentUser = Auth::currentUser();
     $menuItems = require __DIR__ . '/menu.php';
     $menuItems = array_values(array_filter($menuItems, function ($item) {
         return isset($item['role']) && Auth::hasRole($item['role']);
@@ -62,6 +63,7 @@ function render($view, array $data = array())
     Flight::render('layout', array(
         'title' => isset($data['title']) ? $data['title'] : 'Taxi-brousse',
         'menuItems' => $menuItems,
+        'role' => $currentUser === null ? 'visitor' : $currentUser['role'],
         'messages' => flash()
     ));
 }
