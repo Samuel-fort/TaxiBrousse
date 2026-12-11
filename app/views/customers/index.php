@@ -1,16 +1,26 @@
 <h1>Passagers</h1>
 <p><a class="btn btn-primary" href="<?= e($newUrl) ?>">Ajouter un passager</a></p>
 
+<form method="get" action="/clients" class="row g-2 align-items-end mb-3">
+  <div class="col-md-6">
+    <label for="customer-search" class="form-label">Recherche</label>
+    <input id="customer-search" class="form-control" type="search" name="q" value="<?= e($search) ?>">
+  </div>
+  <input type="hidden" name="sort" value="<?= e($sort) ?>">
+  <input type="hidden" name="direction" value="<?= e($direction) ?>">
+  <button class="btn btn-primary col-auto" type="submit">Rechercher</button>
+</form>
+
 <?php if (empty($customers)): ?>
-  <p>Aucun passager enregistré.</p>
+  <p><?= $hasCriteria ? 'Aucun résultat ne correspond à ces critères.' : 'Aucun passager enregistré.' ?></p>
 <?php else: ?>
   <table class="table">
     <thead>
       <tr>
-        <th>Nom</th>
-        <th>Téléphone</th>
-        <th>CIN</th>
-        <th>Date d’ajout</th>
+        <th aria-sort="<?= e($sortStates['last_name']) ?>"><a href="<?= e($sortLinks['last_name']) ?>">Nom</a></th>
+        <th aria-sort="<?= e($sortStates['phone']) ?>"><a href="<?= e($sortLinks['phone']) ?>">Téléphone</a></th>
+        <th aria-sort="<?= e($sortStates['cin']) ?>"><a href="<?= e($sortLinks['cin']) ?>">CIN</a></th>
+        <th aria-sort="<?= e($sortStates['created_at']) ?>"><a href="<?= e($sortLinks['created_at']) ?>">Date d’ajout</a></th>
         <th>Action</th>
       </tr>
     </thead>

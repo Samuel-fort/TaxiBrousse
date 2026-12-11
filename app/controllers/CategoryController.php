@@ -6,22 +6,46 @@ class CategoryController
         Auth::requireRole('user');
 
         $request = Flight::request();
-        $requestedPage = $request->query->page;
+        $rawParams = $request->query->getData();
+        $search = trim(self::queryValue($rawParams, 'q'));
+        $sortLabels = array(
+            'name' => 'Nom',
+            'origin' => 'Origine',
+            'destination' => 'Destination'
+        );
+        $sort = self::queryValue($rawParams, 'sort', 'name');
+        if (!isset($sortLabels[$sort])) {
+            $sort = 'name';
+        }
+        $direction = self::queryValue($rawParams, 'direction', 'asc') === 'desc' ? 'desc' : 'asc';
+        $queryParams = array('sort' => $sort, 'direction' => $direction);
+        if ($search !== '') {
+            $queryParams['q'] = $search;
+        }
+        $requestedPage = self::queryValue($rawParams, 'page', '1');
         if (!is_scalar($requestedPage) || !ctype_digit((string)$requestedPage)) {
             $requestedPage = 1;
         }
 
         $repository = new CategoryRepository(Flight::db());
-        $queryParams = $request->query->getData();
-        $queryString = http_build_query($queryParams);
         $pagination = (new PaginationService())->create(
-            $repository->countActive(),
+            $repository->countActive($search),
             $requestedPage,
             10,
             '/categories',
             $queryParams
         );
-        $categories = $repository->findActivePage(10, $pagination['offset']);
+        if ($pagination['page'] > 1) {
+            $queryParams['page'] = $pagination['page'];
+        }
+        $queryString = http_build_query($queryParams);
+        $categories = $repository->findActivePage(
+            10,
+            $pagination['offset'],
+            $search,
+            $sort,
+            $direction
+        );
 
         foreach ($categories as &$category) {
             $suffix = $queryString !== '' ? '?' . $queryString : '';
@@ -38,7 +62,13 @@ class CategoryController
             'categories' => $categories,
             'pagination' => $pagination,
             'canManage' => Auth::hasRole('manager'),
-            'newUrl' => '/categories/new' . self::querySuffix($queryParams)
+            'newUrl' => '/categories/new' . self::querySuffix($queryParams),
+            'search' => $search,
+            'hasCriteria' => $search !== '',
+            'sort' => $sort,
+            'direction' => $direction,
+            'sortLinks' => self::sortLinks($sortLabels, $sort, $direction, $queryParams),
+            'sortStates' => self::sortStates($sortLabels, $sort, $direction)
         ));
     }
 
@@ -297,5 +327,40 @@ class CategoryController
     {
         $queryString = http_build_query($queryParams);
         return $queryString !== '' ? '?' . $queryString : '';
+    }
+
+    private static function queryValue(array $queryParams, $key, $default = '')
+    {
+        if (!isset($queryParams[$key]) || !is_scalar($queryParams[$key])) {
+            return $default;
+        }
+
+        return (string)$queryParams[$key];
+    }
+
+    private static function sortLinks(array $labels, $sort, $direction, array $queryParams)
+    {
+        unset($queryParams['page']);
+        $links = array();
+        foreach ($labels as $key => $label) {
+            $params = $queryParams;
+            $params['sort'] = $key;
+            $params['direction'] = $sort === $key && $direction === 'asc' ? 'desc' : 'asc';
+            $links[$key] = '/categories?' . http_build_query($params);
+        }
+
+        return $links;
+    }
+
+    private static function sortStates(array $labels, $sort, $direction)
+    {
+        $states = array();
+        foreach ($labels as $key => $label) {
+            $states[$key] = $sort === $key
+                ? ($direction === 'asc' ? 'ascending' : 'descending')
+                : 'none';
+        }
+
+        return $states;
     }
 }

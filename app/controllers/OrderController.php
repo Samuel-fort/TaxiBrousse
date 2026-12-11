@@ -6,22 +6,63 @@ class OrderController
         Auth::requireRole('user');
 
         $request = Flight::request();
-        $requestedPage = $request->query->page;
+        $rawParams = $request->query->getData();
+        $search = trim(self::queryValue($rawParams, 'q'));
+        $filters = array();
+        $status = self::queryValue($rawParams, 'status');
+        if (in_array($status, array('confirmed', 'cancelled'), true)) {
+            $filters['status'] = $status;
+        }
+        $paid = self::queryValue($rawParams, 'paid');
+        if (in_array($paid, array('0', '1'), true)) {
+            $filters['paid'] = $paid;
+        }
+        $sortLabels = array(
+            'id' => 'Réservation',
+            'customer_name' => 'Passager',
+            'status' => 'État',
+            'paid' => 'Paiement',
+            'created_at' => 'Date de création'
+        );
+        $sort = self::queryValue($rawParams, 'sort', 'created_at');
+        if (!isset($sortLabels[$sort])) {
+            $sort = 'created_at';
+        }
+        $direction = self::queryValue($rawParams, 'direction', 'desc') === 'asc' ? 'asc' : 'desc';
+        $queryParams = array('sort' => $sort, 'direction' => $direction);
+        if ($search !== '') {
+            $queryParams['q'] = $search;
+        }
+        foreach (array('status', 'paid') as $key) {
+            if (isset($filters[$key])) {
+                $queryParams[$key] = $filters[$key];
+            }
+        }
+        $requestedPage = self::queryValue($rawParams, 'page', '1');
         if (!is_scalar($requestedPage) || !ctype_digit((string)$requestedPage)) {
             $requestedPage = 1;
         }
 
         $repository = new OrderRepository(Flight::db());
-        $queryParams = $request->query->getData();
-        $queryString = http_build_query($queryParams);
         $pagination = (new PaginationService())->create(
-            $repository->countActive(),
+            $repository->countActive($search, $filters),
             $requestedPage,
             10,
             '/orders',
             $queryParams
         );
-        $orders = $repository->findActivePage(10, $pagination['offset']);
+        if ($pagination['page'] > 1) {
+            $queryParams['page'] = $pagination['page'];
+        }
+        $queryString = http_build_query($queryParams);
+        $orders = $repository->findActivePage(
+            10,
+            $pagination['offset'],
+            $search,
+            $filters,
+            $sort,
+            $direction
+        );
         foreach ($orders as &$order) {
             $order['detail_url'] = '/orders/' . (int)$order['id']
                 . ($queryString !== '' ? '?' . $queryString : '');
@@ -32,7 +73,17 @@ class OrderController
             'title' => 'Réservations',
             'orders' => $orders,
             'pagination' => $pagination,
-            'newUrl' => '/orders/new' . self::querySuffix($queryParams)
+            'newUrl' => '/orders/new' . self::querySuffix($queryParams),
+            'search' => $search,
+            'filters' => array(
+                'status' => isset($filters['status']) ? $filters['status'] : '',
+                'paid' => isset($filters['paid']) ? $filters['paid'] : ''
+            ),
+            'hasCriteria' => $search !== '' || !empty($filters),
+            'sort' => $sort,
+            'direction' => $direction,
+            'sortLinks' => self::sortLinks($sortLabels, $sort, $direction, $queryParams),
+            'sortStates' => self::sortStates($sortLabels, $sort, $direction)
         ));
     }
 
@@ -413,5 +464,40 @@ class OrderController
     {
         $queryString = http_build_query($queryParams);
         return $queryString !== '' ? '?' . $queryString : '';
+    }
+
+    private static function queryValue(array $queryParams, $key, $default = '')
+    {
+        if (!isset($queryParams[$key]) || !is_scalar($queryParams[$key])) {
+            return $default;
+        }
+
+        return (string)$queryParams[$key];
+    }
+
+    private static function sortLinks(array $labels, $sort, $direction, array $queryParams)
+    {
+        unset($queryParams['page']);
+        $links = array();
+        foreach ($labels as $key => $label) {
+            $params = $queryParams;
+            $params['sort'] = $key;
+            $params['direction'] = $sort === $key && $direction === 'asc' ? 'desc' : 'asc';
+            $links[$key] = '/orders?' . http_build_query($params);
+        }
+
+        return $links;
+    }
+
+    private static function sortStates(array $labels, $sort, $direction)
+    {
+        $states = array();
+        foreach ($labels as $key => $label) {
+            $states[$key] = $sort === $key
+                ? ($direction === 'asc' ? 'ascending' : 'descending')
+                : 'none';
+        }
+
+        return $states;
     }
 }

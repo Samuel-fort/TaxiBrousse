@@ -8,29 +8,64 @@ class CustomerRepository
         $this->pdo = $pdo;
     }
 
-    public function countActive()
+    public function countActive($search = '')
     {
-        $statement = $this->pdo->query(
-            'SELECT COUNT(*) FROM customers WHERE deleted_at IS NULL'
+        $where = $this->searchCondition($search);
+        $statement = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM customers
+             WHERE deleted_at IS NULL' . $where['sql']
         );
+        $statement->execute($where['params']);
 
         return (int)$statement->fetchColumn();
     }
 
-    public function findActivePage($limit, $offset)
+    public function findActivePage($limit, $offset, $search = '', $sort = 'last_name', $direction = 'asc')
     {
+        $where = $this->searchCondition($search);
+        $sortColumns = array(
+            'last_name' => 'last_name COLLATE NOCASE',
+            'first_name' => 'first_name COLLATE NOCASE',
+            'phone' => 'phone',
+            'cin' => 'cin',
+            'created_at' => 'created_at'
+        );
+        $orderBy = isset($sortColumns[$sort]) ? $sortColumns[$sort] : $sortColumns['last_name'];
+        $direction = strtolower((string)$direction) === 'desc' ? 'DESC' : 'ASC';
         $statement = $this->pdo->prepare(
             'SELECT id, last_name, first_name, phone, cin, created_at
              FROM customers
-             WHERE deleted_at IS NULL
-             ORDER BY last_name COLLATE NOCASE ASC, first_name COLLATE NOCASE ASC, id ASC
+             WHERE deleted_at IS NULL' . $where['sql'] . '
+             ORDER BY ' . $orderBy . ' ' . $direction . ', first_name COLLATE NOCASE ASC, id ASC
              LIMIT :limit OFFSET :offset'
         );
+        foreach ($where['params'] as $name => $value) {
+            $statement->bindValue($name, $value, PDO::PARAM_STR);
+        }
         $statement->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
         $statement->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
         $statement->execute();
 
         return $statement->fetchAll();
+    }
+
+    private function searchCondition($search)
+    {
+        $search = trim((string)$search);
+        if ($search === '') {
+            return array('sql' => '', 'params' => array());
+        }
+
+        return array(
+            'sql' => ' AND (last_name LIKE :search_last_name OR first_name LIKE :search_first_name
+                OR phone LIKE :search_phone OR cin LIKE :search_cin)',
+            'params' => array(
+                ':search_last_name' => '%' . $search . '%',
+                ':search_first_name' => '%' . $search . '%',
+                ':search_phone' => '%' . $search . '%',
+                ':search_cin' => '%' . $search . '%'
+            )
+        );
     }
 
     public function findActiveWithOrders($id)

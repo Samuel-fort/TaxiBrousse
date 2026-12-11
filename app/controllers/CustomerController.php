@@ -6,22 +6,51 @@ class CustomerController
         Auth::requireRole('user');
 
         $request = Flight::request();
-        $requestedPage = $request->query->page;
+        $rawParams = $request->query->getData();
+        $search = trim(self::queryValue($rawParams, 'q'));
+        $sortLabels = array(
+            'last_name' => 'Nom',
+            'phone' => 'Téléphone',
+            'cin' => 'CIN',
+            'created_at' => 'Date d’ajout'
+        );
+        $sort = self::queryValue($rawParams, 'sort', 'last_name');
+        if (!isset($sortLabels[$sort])) {
+            $sort = 'last_name';
+        }
+        $direction = self::queryValue($rawParams, 'direction', 'asc') === 'desc' ? 'desc' : 'asc';
+        $queryParams = array(
+            'sort' => $sort,
+            'direction' => $direction
+        );
+        if ($search !== '') {
+            $queryParams['q'] = $search;
+        }
+        $requestedPage = self::queryValue($rawParams, 'page', '1');
         if (!is_scalar($requestedPage) || !ctype_digit((string)$requestedPage)) {
             $requestedPage = 1;
         }
 
         $repository = new CustomerRepository(Flight::db());
         $paginationService = new PaginationService();
-        $queryString = http_build_query($request->query->getData());
         $pagination = $paginationService->create(
-            $repository->countActive(),
+            $repository->countActive($search),
             $requestedPage,
             10,
             '/clients',
-            $request->query->getData()
+            $queryParams
         );
-        $customers = $repository->findActivePage(10, $pagination['offset']);
+        if ($pagination['page'] > 1) {
+            $queryParams['page'] = $pagination['page'];
+        }
+        $queryString = http_build_query($queryParams);
+        $customers = $repository->findActivePage(
+            10,
+            $pagination['offset'],
+            $search,
+            $sort,
+            $direction
+        );
         foreach ($customers as &$customer) {
             $customer['detail_url'] = '/clients/' . (int)$customer['id']
                 . ($queryString !== '' ? '?' . $queryString : '');
@@ -34,7 +63,13 @@ class CustomerController
             'title' => 'Passagers',
             'customers' => $customers,
             'pagination' => $pagination,
-            'newUrl' => '/clients/new' . self::querySuffix($request->query->getData())
+            'newUrl' => '/clients/new' . self::querySuffix($queryParams),
+            'search' => $search,
+            'hasCriteria' => $search !== '',
+            'sort' => $sort,
+            'direction' => $direction,
+            'sortLinks' => self::sortLinks($sortLabels, $sort, $direction, $queryParams),
+            'sortStates' => self::sortStates($sortLabels, $sort, $direction)
         ));
     }
 
@@ -252,5 +287,40 @@ class CustomerController
     {
         $queryString = http_build_query($queryParams);
         return $queryString !== '' ? '?' . $queryString : '';
+    }
+
+    private static function queryValue(array $queryParams, $key, $default = '')
+    {
+        if (!isset($queryParams[$key]) || !is_scalar($queryParams[$key])) {
+            return $default;
+        }
+
+        return (string)$queryParams[$key];
+    }
+
+    private static function sortLinks(array $labels, $sort, $direction, array $queryParams)
+    {
+        unset($queryParams['page']);
+        $links = array();
+        foreach ($labels as $key => $label) {
+            $params = $queryParams;
+            $params['sort'] = $key;
+            $params['direction'] = $sort === $key && $direction === 'asc' ? 'desc' : 'asc';
+            $links[$key] = '/clients?' . http_build_query($params);
+        }
+
+        return $links;
+    }
+
+    private static function sortStates(array $labels, $sort, $direction)
+    {
+        $states = array();
+        foreach ($labels as $key => $label) {
+            $states[$key] = $sort === $key
+                ? ($direction === 'asc' ? 'ascending' : 'descending')
+                : 'none';
+        }
+
+        return $states;
     }
 }

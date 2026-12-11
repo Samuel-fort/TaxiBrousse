@@ -20,17 +20,39 @@ class OrderRepository
         return $statement->fetchAll();
     }
 
-    public function countActive()
+    public function countActive($search = '', array $filters = array())
     {
-        $statement = $this->pdo->query(
-            'SELECT COUNT(*) FROM orders WHERE deleted_at IS NULL'
+        $where = $this->listConditions($search, $filters);
+        $statement = $this->pdo->prepare(
+            'SELECT COUNT(*)
+             FROM orders o
+             INNER JOIN customers c ON c.id = o.customer_id
+             WHERE o.deleted_at IS NULL' . $where['sql']
         );
+        $statement->execute($where['params']);
 
         return (int)$statement->fetchColumn();
     }
 
-    public function findActivePage($limit, $offset)
+    public function findActivePage(
+        $limit,
+        $offset,
+        $search = '',
+        array $filters = array(),
+        $sort = 'created_at',
+        $direction = 'desc'
+    )
     {
+        $where = $this->listConditions($search, $filters);
+        $sortColumns = array(
+            'id' => 'o.id',
+            'customer_name' => 'c.last_name COLLATE NOCASE',
+            'status' => 'o.status',
+            'paid' => 'o.paid',
+            'created_at' => 'o.created_at'
+        );
+        $orderBy = isset($sortColumns[$sort]) ? $sortColumns[$sort] : $sortColumns['created_at'];
+        $direction = strtolower((string)$direction) === 'asc' ? 'ASC' : 'DESC';
         $statement = $this->pdo->prepare(
             'SELECT
                 o.id,
@@ -45,15 +67,54 @@ class OrderRepository
              FROM orders o
              INNER JOIN customers c ON c.id = o.customer_id
              INNER JOIN users u ON u.id = o.user_id
-             WHERE o.deleted_at IS NULL
-             ORDER BY o.created_at DESC, o.id DESC
+             WHERE o.deleted_at IS NULL' . $where['sql'] . '
+             ORDER BY ' . $orderBy . ' ' . $direction . ', o.id DESC
              LIMIT :limit OFFSET :offset'
         );
+        foreach ($where['params'] as $name => $value) {
+            $statement->bindValue(
+                $name,
+                $value,
+                is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR
+            );
+        }
         $statement->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
         $statement->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
         $statement->execute();
 
         return $statement->fetchAll();
+    }
+
+    private function listConditions($search, array $filters)
+    {
+        $conditions = array();
+        $params = array();
+        $search = trim((string)$search);
+        if ($search !== '') {
+            $conditions[] = '(CAST(o.id AS TEXT) LIKE :search_id
+                OR c.last_name LIKE :search_last_name
+                OR c.first_name LIKE :search_first_name
+                OR c.phone LIKE :search_phone)';
+            $pattern = '%' . $search . '%';
+            $params[':search_id'] = $pattern;
+            $params[':search_last_name'] = $pattern;
+            $params[':search_first_name'] = $pattern;
+            $params[':search_phone'] = $pattern;
+        }
+
+        if (isset($filters['status']) && in_array($filters['status'], array('confirmed', 'cancelled'), true)) {
+            $conditions[] = 'o.status = :filter_status';
+            $params[':filter_status'] = $filters['status'];
+        }
+        if (isset($filters['paid']) && in_array((string)$filters['paid'], array('0', '1'), true)) {
+            $conditions[] = 'o.paid = :filter_paid';
+            $params[':filter_paid'] = (int)$filters['paid'];
+        }
+
+        return array(
+            'sql' => empty($conditions) ? '' : ' AND ' . implode(' AND ', $conditions),
+            'params' => $params
+        );
     }
 
     public function findActiveWithLines($id)
